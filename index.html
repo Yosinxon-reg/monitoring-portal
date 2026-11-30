@@ -12215,10 +12215,10 @@ window.METODISTLAR = [
       ${fOrder.filter(f => byF[f]).map(f => `<div class="card" style="margin-top:16px;padding:0"><div class="card-head" style="padding:14px 16px 4px"><h2>🧸 ${esc(f)} bog'chasi</h2><span class="spacer"></span><span class="small muted">${byF[f].length} ta ustoz</span></div>
         <div class="table-wrap"><table class="mt-tbl"><thead><tr><th>Ustoz</th><th>Guruh</th><th>Shu oy</th><th>O'rt. ball</th><th>Oxirgi kuzatuv</th><th>O'rin</th><th></th></tr></thead><tbody>
         ${byF[f].sort((a, b) => a.full_name.localeCompare(b.full_name)).map(x => { const r = prow[x.id], k = rk[x.id];
-          return `<tr class="click" data-tid="${x.id}"><td><b>${esc(x.full_name)}</b></td><td>${esc(x.lead_class || "—")}</td><td>${r ? plCount(r) : "—"}</td>
+          return `<tr class="click" data-tid="${x.id}"><td><b>${esc(x.full_name)}</b></td><td>${esc(x.lead_class || "—")}</td><td>${r ? plCount(r) : "—"}${r && r.ov ? `<div class="small" style="color:#9a6b00" title="Reja qo'lda o'zgartirilgan">reja ${r.plan} — «${esc(r.ovNote || "sababi yozilmagan")}»</div>` : ""}</td>
             <td>${k && k.ab !== null && k.ab !== undefined ? `<b>${k.ab}</b><span class="small muted">/${BOG_AB}</span>` : `<span class="muted">—</span>`}</td>
             <td>${r && r.last ? fmtDate(r.last.day) : `<span class="muted">—</span>`}</td><td>${k && k.rank ? `${k.rank}${k.rank <= 3 ? " " + ["🥇", "🥈", "🥉"][k.rank - 1] : ""}` : `<span class="muted">—</span>`}</td>
-            <td style="text-align:right">${tqPendingFor(x.id) ? pill("jarayonda", "Ketdi — tasdiq kutilmoqda") : `<button class="btn sm ghost" data-bgk="${x.id}">🚪 Ketdi</button>`}</td></tr>`; }).join("")}
+            <td style="text-align:right;white-space:nowrap">${canMetAdmin() ? `<button class="btn sm" data-bgp="${x.id}" title="Oylik ko'rish rejasini o'zgartirish (sababi majburiy)">⚙ Reja</button> ` : ""}${tqPendingFor(x.id) ? pill("jarayonda", "Ketdi — tasdiq kutilmoqda") : `<button class="btn sm ghost" data-bgk="${x.id}">🚪 Ketdi</button>`}</td></tr>`; }).join("")}
         </tbody></table></div></div>`).join("") || `<div class="card empty" style="margin-top:16px">Bog'cha ustozlari hali kiritilmagan</div>`}
       <div class="card" style="margin-top:16px"><div class="card-head"><h2>🏆 Bog'cha ustozlari reytingi — ${esc(mLabel(ms))}</h2><span class="spacer"></span><span class="small muted">faqat akademik ball (/${BOG_AB}) · o'rin uchun kamida ${MIN_OBS} ta kuzatuv</span></div>
         ${R.length ? `<div class="table-wrap"><table class="rk-tbl"><thead><tr><th>O'rin</th><th>Ustoz</th><th>Bog'cha</th><th>Kuzatuv</th><th>Akademik</th><th>Foiz</th></tr></thead><tbody>
@@ -12230,6 +12230,7 @@ window.METODISTLAR = [
     $("#bg-word", page).onclick = () => tlModal(BOG);
     $$("[data-tid]", page).forEach(el => el.onclick = () => teacherModal(el.dataset.tid));
     $$("[data-bgk]", page).forEach(b => b.onclick = ev => { ev.stopPropagation(); tqLeftModal(teacherById(b.dataset.bgk), () => PAGES.bogcha(page)); });
+    $$("[data-bgp]", page).forEach(b => b.onclick = ev => { ev.stopPropagation(); const tt = teacherById(b.dataset.bgp); if (tt) tStatusModal(tt, () => { if (curRoute() === "bogcha") PAGES.bogcha(page); }); });
   };
   // ---------------------------------------------------------- start
   (async function start() {
