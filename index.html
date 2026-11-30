@@ -7007,11 +7007,15 @@ window.METODISTLAR = [
   // 2026-11-27: «Boshqa fanlar» guruhida har bir fan alohida — 98% ga hech kim yetmasa ham, shu fan bo'yicha barcha filiallar ichidagi eng yuqori natija egasi
   const oyPick = (g, L) => { L = L.filter(z => z.n >= 1 && z.total !== null && z.total !== undefined && !(z.t.status === "arxiv" && /amaliyot/i.test(z.t.off_reason || "")));
     // 2026-11-27: oy davomida 3 marta ko'rilib, 98–100% natija qayd etganlar — nomzod emas, «Oy o'qituvchisi»
-    const xs = L.filter(z => +z.total >= OY_MIN).map(z => ({ ...z, best: false, done: lessonN(z.obs) >= 3 }));
+    // 2026-11-30: «to'liq» kuzatuv — kerakli ballari qo'yilgan dars (asosiy fanlar: I va A; boshqa fanlar: I; bog'cha: A). Bog'cha — 4 marta, qolganlar — 3 marta
+    const fullN = z => { const f = canonSubj(z.t.subject), ok = o => f === "Bog'cha" ? o.ab != null : AKAD_SUBJ.includes(f) ? o.ib != null && o.ab != null : o.ib != null;
+      return new Set((z.obs || []).filter(ok).map(o => o.day)).size; };
+    const isDone = z => fullN(z) >= (canonSubj(z.t.subject) === "Bog'cha" ? 4 : 3);
+    const xs = L.filter(z => +z.total >= OY_MIN).map(z => ({ ...z, best: false, done: isDone(z) }));
     // 2026-11-30: 98% ga hech kim yetmasa — 3 marta to'liq ko'rilganlar ichida fan bo'yicha eng yuqori natija egasi ham «Oy o'qituvchisi» (teng bo'lsa — hammasi)
-    if (!xs.length && L.length) { const L3 = L.filter(z => lessonN(z.obs) >= 3), B = L3.length ? L3 : L;
+    if (!xs.length && L.length) { const L3 = L.filter(isDone), B = L3.length ? L3 : L;
       const srt = B.slice().sort((a, b) => b.total - a.total || b.n - a.n), t0 = srt[0];
-      srt.filter(z => +z.total === +t0.total && (L3.length || z.n === t0.n)).forEach(z => xs.push({ ...z, best: true, done: lessonN(z.obs) >= 3 })); }
+      srt.filter(z => +z.total === +t0.total && (L3.length || z.n === t0.n)).forEach(z => xs.push({ ...z, best: true, done: isDone(z) })); }
     return { g, xs: xs.sort((a, b) => b.total - a.total || b.n - a.n || a.t.full_name.localeCompare(b.t.full_name)) }; };
   const oyWinners = out => RK_GROUPS.flatMap(g => { const L = out[g] || [];
     if (g !== OTHER_GRP) return [{ ...oyPick(g, L), grp: g }];
