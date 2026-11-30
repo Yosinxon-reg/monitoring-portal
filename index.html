@@ -1971,6 +1971,11 @@ window.LESSONS = [
       async hrLoad() { const d = load(); return ok({ people: d.hr_people || [], imports: d.hr_imports || [], moves: d.person_moves || [] }); },
       async hrImport() { return fail("Demo rejimida HR yuklash yo'q"); },
       async hrSetLink() { return fail("Demo rejimida mavjud emas"); },
+      async hrSetNote() { return fail("Demo rejimida mavjud emas"); },
+      async listArchive() { return ok([{ month: "2026-11-01", kind: "jami", key: "jami", data: { kuzatuv: 10, ustoz: 5, kun: 2, reja: 15, korildi: 12, muzlatildi: "27.11.2026 18:00" } }, { month: "2026-11-01", kind: "filial", key: "Tinchlik", data: { ustoz: 5, reja: 15, korildi: 12, reja_foiz: 80, natija_foiz: 91.2, kun: 2 } }, { month: "2026-11-01", kind: "ustoz", key: "t1", data: { ism: "Demo ustoz", fan: "Matematika", filial: "Tinchlik", reja: 3, korildi: 3, kuzatuv: 3, ib: 24, ab: 33, foiz: 95, kun: 1, reja_sabab: "" } }]); },
+      async monthCloseNow() { return fail("Demo rejimida mavjud emas"); },
+      async dataHealth() { return ok([{ kod: "lag", nom: "Rejadan ortda qolgan ustozlar", soni: 1, daraja: "diqqat", misol: "Demo ustoz 1/3" }, { kod: "nofil", nom: "Filiali yozilmagan faol ustozlar", soni: 0, daraja: "xato", misol: null }]); },
+      async changeLog() { return ok([{ id: 1, at: new Date().toISOString(), by: null, tbl: "teacher_plan", op: "update", nom: "Demo ustoz", diff: { plan: [3, 2], note: ["", "kasal"] } }]); },
       async teacherMove() { return fail("Demo rejimida mavjud emas"); },
       async amalLoad() { const d = load(); const T = k => d["amal_" + k] || [];
         if (!d.amal_access) { d.amal_access = [{ user_id: "u-x1", can_eval: true }]; save(); }
@@ -2382,6 +2387,12 @@ window.LESSONS = [
       async hrLoad() { const q = t => pageSoft(() => sb.from(t).select("*").order("id"));
         const [people, imports, moves] = await Promise.all([q("hr_people"), q("hr_imports"), q("person_moves")]); return { people, imports, moves }; },
       async hrImport(rows, apply) { return chk(await sb.rpc("hr_import", { p_rows: rows, p_apply: !!apply })); },
+      async listArchive() { const r = await pageAll(() => sb.from("month_archive").select("month,kind,key,data").order("month", { ascending: false }).order("kind").order("key")); return r; },
+      async monthCloseNow(ms) { return chk(await sb.rpc("month_close_now", { ms })); },
+      async dataHealth() { return chk(await sb.rpc("data_health")) || []; },
+      async changeLog(n) { return chk(await sb.from("change_log").select("*").order("at", { ascending: false }).limit(n || 300)) || []; },
+      async rejaHolat(ms) { return chk(await sb.rpc("reja_holat", { p_ms: ms })); },
+      async hrSetNote(kind, id, note) { return chk(await sb.rpc("hr_set_note", { p_kind: kind, p_id: id, p_note: note || "" })); },
       async hrSetLink(kind, id, hr) { return chk(await sb.rpc("hr_set_link", { p_kind: kind, p_id: id, p_hr: hr || null })); },
       async teacherMove(to, id, subject, reason) { return chk(await sb.rpc("teacher_move", { p_to: to, p_id: id, p_subject: subject, p_reason: reason })); },
       // ---- 43: amaliyot fanlari
@@ -2690,6 +2701,7 @@ window.METODISTLAR = [
           ${mgr ? `<span class="spacer"></span><button class="btn sm primary" id="im-rep">Bugungi hisobotni yozish</button>` : ""}</div>
         <h3 style="margin-top:18px">Haftalik reja</h3><div id="im-plan"></div>` : ""}`);
     $(".modal", $("#modal-root")).style.maxWidth = "760px";
+    if (["xodim", "ceo"].includes(p.role) && (mgr || p.id === S.me.id || S.me.role === "asoschi")) { const mb = $(".modal-body", m); const af = $(".about-full", mb); if (af) af.insertAdjacentHTML("afterend", staffMonthHtml(p)); }
     const pb = $("#im-plan", m); if (pb) planEditor(pb, p);
     if (isPersonal(p) && S.me.role === "asoschi") { const box = document.createElement("div"); box.className = "self-log"; box.innerHTML = `<h3 style="margin-top:18px">Bugun nima qildi</h3><div class="sl-list">Yuklanmoqda…</div>`; $(".modal-body", $("#modal-root")).appendChild(box); selfLogList($(".sl-list", box), p.id, 14); }
     const rb = $("#im-rep", m); if (rb) rb.onclick = () => openStaffReport(p, today());
@@ -3076,7 +3088,7 @@ window.METODISTLAR = [
       return r; });
     Object.assign(S, { profiles, tasks, reports, posts, videos: videos || [], about: about || {} });
     SY.lastSync = syncAt;
-    if (isStaff() && db.getSettings && !S._setAt) { try { const st = await db.getSettings(); S.crVisible = !!st.ceo_rating_visible; S._setAt = Date.now(); } catch (e) {} }
+    if (isStaff() && db.getSettings && !S._setAt) { try { const st = await db.getSettings(); S.crVisible = !!st.ceo_rating_visible; applySettings(st); S._setAt = Date.now(); } catch (e) {} }
     const me = profiles.find(p => p.id === S.me.id); if (me) S.me = me;
     if (isStaff()) {
       const w0 = weekOf(today());
@@ -3123,7 +3135,8 @@ window.METODISTLAR = [
     if (staff) {
       const toConf = isManager() ? S.dtasks.reduce((a, t) => a + recipientsOf(t).filter(p => canRate(p) && dtStatus(t, p).status === "kutilmoqda" && dtStatus(t, p).self_done).length, 0) : 0;
       const toAcc = isManager() ? S.tasks.filter(x => x.status === "bajarildi" && canManageTask(x)).length : 0;
-      items.push({ id: "masalalar", label: "Masalalar", icon: "chat", sec: "Ish", badge: unseenMine().length || "", badge2: (toConf + toAcc + S.posts.filter(postNeedsMe).length) || "", b2t: "Sizdan javob kutilmoqda: tasdiqlash, qabul qilish yoki mas'ul sifatida hal qilish" });
+      items.push({ id: "ishlar", label: "Ishlar", icon: "task", sec: "Ish" });
+      items.push({ id: "masalalar", label: "Masalalar", icon: "chat", badge: unseenMine().length || "", badge2: (toConf + toAcc + S.posts.filter(postNeedsMe).length) || "", b2t: "Sizdan javob kutilmoqda: tasdiqlash, qabul qilish yoki mas'ul sifatida hal qilish" });
       if (wtOn()) items.push({ id: "haftalik", label: r === "asoschi" ? "Haftalik topshiriqlar" : "Haftalik topshiriqlarim", icon: "task", badge: wtBadge() });
       if (chatOn()) items.push({ id: "chat", label: "Chat", icon: "bell", badge: chatBadge() });
       const myRepDue = isSelfReporter(S.me) && isWorkday(S.me) && ["due", "late"].includes(dueState(S.me)) && !isWritten(repOf(S.me, today()));
@@ -3168,8 +3181,8 @@ window.METODISTLAR = [
       if (canPlan()) o.push({ id: "oylik-reja", label: "Oylik reja" }); if (canMetAdmin()) o.push({ id: "oqituvchilar", label: "Barcha ustozlar va reyting" });
       if (canSeeBog()) o.push({ id: "bogcha", label: "Bog'chalar" }); if (amalSee()) o.push({ id: "amaliyot", label: "Amaliyot fanlari" }); if (S.me.role === "asoschi" || canMetAdmin()) o.push({ id: "hr-royxat", label: "HR ro'yxati" }); return o; } },
     tahlil: { tabs: () => { if (!S.me || !isStaff()) return []; const r = S.me.role, o = [{ id: "statistika", label: "Statistika" }];
-      if (canIntzStat()) o.push({ id: "intizomiy-tahlil", label: "Intizomiy tahlil" }); if (r === "asoschi" || r === "ceo") o.push({ id: "filiallar", label: "Filiallar" }); return o; } },
-    shaxsiy: { tabs: () => { const o = [{ id: "profil", label: "Profilim" }]; if (S.me && isStaff()) o.push({ id: "organish", label: "O'rganish" }); o.push({ id: "portal-haqida", label: "Portal haqida" }); return o; } },
+      if (canIntzStat()) o.push({ id: "intizomiy-tahlil", label: "Intizomiy tahlil" }); if (r === "asoschi" || r === "ceo") o.push({ id: "filiallar", label: "Filiallar" }); if (r === "asoschi" || r === "ceo" || canMetAdmin()) o.push({ id: "arxiv", label: "Oylik arxiv" }); return o; } },
+    shaxsiy: { tabs: () => { const o = [{ id: "profil", label: "Profilim" }]; if (S.me && isStaff()) o.push({ id: "organish", label: "O'rganish" }); o.push({ id: "portal-haqida", label: "Portal haqida" }); if (S.me && S.me.role === "asoschi") o.push({ id: "sozlamalar", label: "Sozlamalar" }); return o; } },
   };
   const canSeeBog = () => !!S.me && (canMetAdmin() || bogOk());
   const grpKeyOf = id => Object.keys(GROUPS).find(k => GROUPS[k].tabs().some(t => t.id === id)) || null;
@@ -3975,7 +3988,7 @@ window.METODISTLAR = [
   const HOL_KIM = ["O'quvchi", "O'qituvchi", "Texnik xodim", "Navbatchi", "Rahbariyat", "Boshqa"];
   const HOL_OG = [["yengil", "Yengil"], ["orta", "O'rta"], ["jiddiy", "Jiddiy"]];
   const HOL_NAT = [["hal", "Hal qilindi"], ["vada", "Hal qilinmadi (va'da berildi)"], ["javobsiz", "Javob berilmadi"]];
-  const HOL_REP_DAYS = 7, HOL_WEEK_LIM = 10;
+  const HOL_REP_DAYS = 7; let HOL_WEEK_LIM = 10;
   const HOL_CLR = { hal: "#1f9d55", vada: "#e0a100", javobsiz: "#d64545", rep: "#7b5cd6", brand: "#066ecf", grid: "#d8e0ea", text: "#5b6b80" };
   const holType = h => h.type === "Boshqa" ? ((h.other || "").trim() || "Boshqa") : (h.type || "");
   const holKey = h => (h.filial || "") + "|" + holType(h).toLowerCase();
@@ -4165,6 +4178,8 @@ window.METODISTLAR = [
   const AKAD_SUBJ = ["Boshlang'ich ta'lim", "Ingliz tili", "Rus tili", "Arab tili", "Matematika"];
   const OTHER_SUBJ = ["Ona tili", "Adabiyot", "Tarix", "Fizika", "Kimyo", "Biologiya", "Geografiya", "Informatika", "Tarbiya", "Huquq", "Jismoniy tarbiya", "Musiqa", "Tasviriy san'at", "Texnologiya", "Ochiq mashg'ulot", "Boshqa fan"];
   const IB_MAX = 25, AB_MAX = 35;
+  // Kun ustozi — yagona belgi: bazadagi teacher_obs.kun (intizomiy 25/25); hisobot shaklidagi qatorda — ballning o'zidan
+  const isKun = o => !!o && (o.kun !== undefined && o.kun !== null ? !!o.kun : +o.ib === IB_MAX);
   const BOSHL = AKAD_SUBJ[0];
   // Bog'cha (faqat Gulbaxor opa uchun): faqat akademik ball, 0–30, intizomiy qo'yilmaydi
   const BOG = "Bog'cha", BOG_AB = 30;
@@ -4257,7 +4272,7 @@ window.METODISTLAR = [
           <div class="field"><label>Sinf *</label><input data-r="${i}" data-f="klass" value="${esc(x.klass || "")}" list="mr-kl-${i}" placeholder="5-A">
             <datalist id="mr-kl-${i}">${((tt && tt.classes) || []).map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
           <div class="field"><label>Nechanchi soat${subj === BOG ? "" : " *"}</label><select data-r="${i}" data-f="soat"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${String(x.soat) === String(n) ? "selected" : ""}>${n}-soat</option>`).join("")}</select></div>
-          <div class="field"><label>Intizomiy <span class="muted">/${IB_MAX}</span></label>${subj === BOG ? `<input class="num" disabled placeholder="—" title="Bog'chada intizomiy ball qo'yilmaydi"><span class="ar-na">bog'chada qo'yilmaydi</span>` : `<input data-r="${i}" data-f="ib" type="number" step="0.5" min="0" max="${IB_MAX}" value="${esc(x.ib ?? "")}" class="num"><span class="ku-b" data-ku="${i}" ${+x.ib === IB_MAX ? "" : "hidden"} title="Intizomiydan ${IB_MAX} ball — shu dars kunining «Kun o'qituvchisi»">🏅 Kun o'qituvchisi</span>`}</div>
+          <div class="field"><label>Intizomiy <span class="muted">/${IB_MAX}</span></label>${subj === BOG ? `<input class="num" disabled placeholder="—" title="Bog'chada intizomiy ball qo'yilmaydi"><span class="ar-na">bog'chada qo'yilmaydi</span>` : `<input data-r="${i}" data-f="ib" type="number" step="0.5" min="0" max="${IB_MAX}" value="${esc(x.ib ?? "")}" class="num"><span class="ku-b" data-ku="${i}" ${isKun(x) ? "" : "hidden"} title="Intizomiydan ${IB_MAX} ball — shu dars kunining «Kun o'qituvchisi»">🏅 Kun o'qituvchisi</span>`}</div>
           <div class="field"><label>Akademik <span class="muted">/${abMax(subj)}</span></label>${akad || !subj ? `<input data-r="${i}" data-f="ab" type="number" step="0.5" min="0" max="${abMax(subj)}" value="${esc(x.ab ?? "")}" class="num">` : `<input class="num" disabled placeholder="—" title="Bu fanda akademik ball qo'yilmaydi"><span class="ar-na">bu fanda qo'yilmaydi</span>`}</div>
           <div class="field"><label>Sana</label><input data-r="${i}" data-f="date" type="date" value="${esc(x.date || date)}" max="${t}"></div>
         </div>
@@ -5060,7 +5075,7 @@ window.METODISTLAR = [
   const tkey = n => alifEski(cyr2lat(String(n || ""))).trim().replace(/[‘’ʻʼ`´]/g, "'").replace(/\s+/g, " ").toLowerCase();
   // Yozilishdagi farqlarga chidamli kalit: o'/o, h/x, dj/j, yev/ev, ya/ia va h.k.
   const fkey = n => tkey(n).replace(/'/g, "").replace(/dj/g, "j").replace(/kh/g, "x").replace(/h/g, "x").replace(/yev/g, "ev").replace(/iy/g, "i").replace(/ii/g, "i").replace(/[^a-z ]/g, "");
-  const LONG_DAYS = 7;
+  let LONG_DAYS = 7;
   const teacherById = id => (S.teachers || []).find(t => t.id === id) || (S.tExt && S.tExt.get(id));
   const teacherByName = n => { const k = tkey(n); return k ? (S.teachers || []).find(t => t.name_key === k || tkey(t.full_name) === k) : null; };
   // 49: Ism qisqa / to'liq / teskari / bosh harf bilan yozilsa ham shu filialdagi BITTA mos ustozni topadi (serverdagi teacher_match bilan bir xil qoida)
@@ -5254,7 +5269,7 @@ window.METODISTLAR = [
   const canPlanPdf = () => !!S.me && (S.me.role === "asoschi" || S.me.role === "ceo");
 
   // ---- Oylik reja
-  const PLAN_BASE = 3, PLAN_BOG = 4, GAP_DAYS = 5, OVER_N = 6;
+  let PLAN_BASE = 3, PLAN_BOG = 4, GAP_DAYS = 5, OVER_N = 6;
   const tPlanOf = t => canonSubj(t.subject) === BOG ? PLAN_BOG : PLAN_BASE;
   const mStart = iso => String(iso).slice(0, 8) + "01";
   const mEndOf = ms => addD(mStart(addD(mStart(ms), 32)), -1);
@@ -6036,6 +6051,17 @@ window.METODISTLAR = [
   }
 
 
+  // 8: reja bazadagi yagona funksiya (reja_holat) bilan solishtiriladi — Telegram hisobotlari ham shundan oladi
+  async function planDbCheck(root) {
+    let R; try { R = await db.rejaHolat(mStart(today())); } catch (e) { return; }
+    if (!root.isConnected || !Array.isArray(R)) return;
+    const P = planCalc(mStart(today()), { subs: [], bog: "all" });
+    const dp = R.reduce((a, r) => a + r.plan, 0), dg = R.reduce((a, r) => a + Math.min(r.n, r.plan), 0), dl = R.filter(r => r.lag).length;
+    const ok = dp === P.sumPlan && dg === P.got && dl === P.lag.length;
+    const C = {}; R.forEach(r => C[r.teacher_id] = r);
+    const diff = P.rows.filter(r => { const d = C[r.t.id]; return !d || d.n !== r.n || d.plan !== r.plan; }).slice(0, 8);
+    root.insertAdjacentHTML("beforeend", `<div class="note small" style="margin-top:14px">${ok ? "✓" : "⚠"} Bazadagi yagona hisob (Telegram hisobotlari ham shundan): ${dg}/${dp}, rejadan ortda ${dl} ta — ${ok ? "portal bilan mos." : `portalda ${P.got}/${P.sumPlan}, ortda ${P.lag.length} ta. Farq: ${diff.map(r => esc(r.t.full_name) + (C[r.t.id] ? ` (${r.n}/${r.plan} ↔ ${C[r.t.id].n}/${C[r.t.id].plan})` : " (bazada yo'q)")).join(", ")}`}</div>`);
+  }
   PAGES["oylik-reja"] = async page => {
     izLoad();
     if (!canPlan()) return PAGES.bosh(page);
@@ -6045,6 +6071,7 @@ window.METODISTLAR = [
     if (canPlanAdmin() || canPlanPdf()) await recLoad(mStart(addD(mStart(today()), -1)), addD(today(), 7));
     if (route() !== "oylik-reja") return;
     planView($("#pl-body", page));
+    if (S.me.role === "asoschi" && db.rejaHolat) planDbCheck($("#pl-body", page));
     // eski «Kuzatuv jadvali — tavsiya» o'rniga endi kunlik tavsiyalar navbati ishlaydi (42)
   };
 
@@ -6370,12 +6397,14 @@ window.METODISTLAR = [
   const AUTO_WIN = new Set(["topsh", "qayta", "soni", "sifat"]);
   const SONI_PER_DAY = 6;            // intizomiy: ish kuni uchun to'liq ball beradigan holat og'irligi (yengil 1, o'rta 2, tasdiqlangan jiddiy 4)
   const LOW_RATIO = 0.6;             // past ball: maksimalning 60% idan kam
-  const REVISIT_DAYS = 14;           // past ball olgan ustozni qayta ko'rish muddati
+  let REVISIT_DAYS = 14;           // past ball olgan ustozni qayta ko'rish muddati
   const repFind = (p, d, reps) => (reps || S.reports || []).find(x => x.author_id === p.id && x.report_date === d) || null;
   const filKey = s => subjKey(s).split(" ")[0];
   function reportFilials(r) {
     const d = (r && r.data) || {}; const out = new Set();
     (d.filials || []).forEach(f => f && out.add(f)); (d.rows || []).forEach(x => x.filial && out.add(x.filial)); (d.issues || []).forEach(x => x.filial && out.add(x.filial));
+    // 15: akademik — qaysi filialda dars ko'rgani kuzatuvlar bazasidan (asl ma'lumot)
+    if (r && r.author_id) (S.tobs || []).forEach(o => { if (o.author_id === r.author_id && (o.report_date === r.report_date || o.day === r.report_date) && o.filial) out.add(o.filial); });
     return [...out];
   }
   // Haftalik rejadagi filial(lar) bilan hisobotdagi filial(lar) mosligi
@@ -6587,7 +6616,7 @@ window.METODISTLAR = [
     const { obs } = teachFilter();
     const by = {}; obs.forEach(o => { (by[o.teacher_id] = by[o.teacher_id] || []).push(o); });
     const rows = Object.entries(by).map(([id, a]) => { const t = teacherById(id) || { id, full_name: "—", filial: "", subject: "" };
-      return { t, n: a.length, ib: avg(a.map(o => o.ib)), ab: avg(a.map(o => o.ab)), ku: a.filter(o => +o.ib === IB_MAX).length, last: a.reduce((m, o) => o.day > m ? o.day : m, "") }; })
+      return { t, n: a.length, ib: avg(a.map(o => o.ib)), ab: avg(a.map(o => o.ab)), ku: a.filter(o => isKun(o)).length, last: a.reduce((m, o) => o.day > m ? o.day : m, "") }; })
       .sort((a, b) => (b.ab ?? -1) - (a.ab ?? -1) || b.n - a.n);
     const scored = rows.filter(r => r.ab !== null);
     const top = scored.slice(0, 5), low = scored.slice(-5).reverse().filter(r => !top.includes(r));
@@ -6670,15 +6699,30 @@ window.METODISTLAR = [
     };
     draw();
   }
+  // 9–10: «Ustoz holati» — reja, ta'til, HR bog'lanishi bir joyda (har qayerdan ochiladigan ustoz oynasida)
+  function teacherStateHtml(t) {
+    const ms = mStart(today()), it = [];
+    let r = null; try { r = planCalc(ms, { subs: [], bog: "all" }).rows.find(x => x.t.id === t.id) || null; } catch (e) { r = null; }
+    const row = (title, sub, right) => `<div class="list-item"><div style="flex:1;min-width:0"><b>${title}</b>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>${right || ""}</div>`;
+    if (tArch(t)) it.push(row("Arxivda", t.left_at ? "Ketgan sana: " + fmtDate(t.left_at) : "", pill("missing", "Arxiv")));
+    else if (r) it.push(row(`Oylik reja — ${esc(mLabel(ms))}`, `${r.n}/${r.plan} marta ko'rildi${r.lagNeed ? ` · 10 kunlik qoida bo'yicha bugungacha kamida ${r.lagNeed} marta` : ""}${r.ov ? ` · reja o'zgartirilgan: «${esc(r.ovNote || "sababi yozilmagan")}»` : ""}${r.last ? ` · oxirgi: ${fmtDate(r.last.day)}` : ""}`,
+      r.offNow ? pill("yuborildi", "Ta'tilda") : r.st === "done" ? pill("tasdiqlandi", "Bajarildi") : r.lag ? pill("overdue", "Rejadan ortda") : r.risk ? pill("jarayonda", "Xavf") : pill("yangi", "Jarayonda")));
+    if (tOff(t, today())) it.push(row("Ta'til / kuzatilmaydi", tStatusTxt(t, today()), ""));
+    const H = S.hr ? hrById() : null, h = t.hr_id && H ? H[t.hr_id] : null;
+    it.push(row("HR ro'yxati", t.hr_id ? (h ? `${esc(h.full_name)} · ${esc(h.lavozim || "—")}${h.active ? "" : " · HR faylidan chiqqan"}` : "Bog'langan") : t.hr_note ? esc(t.hr_note) : "Bog'lanmagan",
+      t.hr_id ? (h && !h.active ? pill("overdue", "HRda ketgan") : pill("tasdiqlandi", "Bog'langan")) : t.hr_note ? pill("yuborildi", "Ishlayapti") : pill("missing", "HRda yo'q")));
+    return `<div class="card" style="margin:12px 0;padding:4px 14px"><div class="small muted" style="margin:8px 0 2px">📋 Ustoz holati</div>${it.join("")}</div>`;
+  }
   function teacherModal(id, again) {
     const t = teacherById(id); if (!t) return;
     if (!again && TC && TC.from > addD(today(), -HIST_DAYS)) ensureHistory(() => { if ($("#modal-root").innerHTML !== "") { closeModal(); teacherModal(id, true); } });
     const ob = obsOf(id); const f = teacherFacts(t);
     openModal(esc(t.full_name), `<p class="small muted" style="margin-top:0">${esc([canonSubj(t.subject), t.filial].filter(Boolean).join(" · ") || "—")}${t.lead_class ? " · sinf rahbari " + esc(t.lead_class) : ""}${(t.classes || []).length ? " · Sinflari: " + esc(t.classes.join(", ")) : ""}</p>
-      <div class="stats" style="grid-template-columns:repeat(5,1fr)">${stat("Kuzatuvlar", f.n)}${stat("O'rt. intizomiy", f.ib ?? "—")}${stat("O'rt. akademik", f.ab ?? "—")}${stat("🏅 Kun o'qituvchisi", ob.filter(o => +o.ib === IB_MAX).length ? ob.filter(o => +o.ib === IB_MAX).length + " marta" : "—", ob.some(o => +o.ib === IB_MAX) ? "ok" : "")}${stat("Oxirgi kuzatuv", f.days === null ? "—" : f.days === 0 ? "bugun" : f.days + " kun", f.long ? "warn" : "ok")}</div>
+      <div class="stats" style="grid-template-columns:repeat(5,1fr)">${stat("Kuzatuvlar", f.n)}${stat("O'rt. intizomiy", f.ib ?? "—")}${stat("O'rt. akademik", f.ab ?? "—")}${stat("🏅 Kun o'qituvchisi", ob.filter(o => isKun(o)).length ? ob.filter(o => isKun(o)).length + " marta" : "—", ob.some(o => isKun(o)) ? "ok" : "")}${stat("Oxirgi kuzatuv", f.days === null ? "—" : f.days === 0 ? "bugun" : f.days + " kun", f.long ? "warn" : "ok")}</div>
       ${ob.length ? `<div class="table-wrap"><table><thead><tr><th>Sana</th><th>Sinf</th><th>Soat</th><th>Filial</th><th>I</th><th>A</th><th>Kuzatdi</th></tr></thead><tbody>
-        ${ob.map(o => `<tr><td class="small" style="white-space:nowrap">${fmtDate(o.day)}</td><td>${esc(o.klass || "—")}</td><td>${esc(soatTxt(o))}</td><td class="small">${esc(o.filial || "—")}</td><td style="white-space:nowrap">${o.ib ?? "—"}${+o.ib === IB_MAX ? ` <span title="Kun o'qituvchisi">🏅</span>` : ""}</td><td><b>${o.ab ?? "—"}</b></td><td class="small">${esc(nameOf(o.author_id))}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Hali kuzatuv yo'q</div>`}${teacherDyn(t)}`);
+        ${ob.map(o => `<tr><td class="small" style="white-space:nowrap">${fmtDate(o.day)}</td><td>${esc(o.klass || "—")}</td><td>${esc(soatTxt(o))}</td><td class="small">${esc(o.filial || "—")}</td><td style="white-space:nowrap">${o.ib ?? "—"}${isKun(o) ? ` <span title="Kun o'qituvchisi">🏅</span>` : ""}</td><td><b>${o.ab ?? "—"}</b></td><td class="small">${esc(nameOf(o.author_id))}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Hali kuzatuv yo'q</div>`}${teacherDyn(t)}`);
     const md = $(".modal", $("#modal-root")); md.style.maxWidth = "820px";
+    { const st = $(".modal-body .stats", md); if (st) st.insertAdjacentHTML("afterend", teacherStateHtml(t)); }
     { const ms = mStart(today()), mb1 = $(".modal-body", md), why = skipOf(id, ms);
       if (mb1 && why !== null) mb1.insertAdjacentHTML("afterbegin", `<div class="note" style="margin:0 0 10px">🚫 <b>Bu oy kuzatilmaydi</b> — sababi: «${esc(why)}». Ustoz shu oy rejasidan va tavsiyalardan chiqarilgan.</div>`);
       else if (mb1 && skipCanAsk() && !tArch(t)) skipLoad().then(rows => { if (!mb1.isConnected) return; const sk = rows.find(x => x.teacher_id === id && x.month === ms);
@@ -6698,13 +6742,13 @@ window.METODISTLAR = [
     const ids = new Map(T.map(t => [t.id, t]));
     const ob = (S.tobs || []).filter(o => o.day >= ms && o.day <= upto && ids.has(o.teacher_id) && o.ib !== null && o.ib !== undefined && o.ib !== "");
     const agg = (tl) => { const set = new Set(tl.map(t => t.id)), o2 = ob.filter(o => set.has(o.teacher_id));
-      const seen = new Set(o2.map(o => o.teacher_id)), kunT = new Set(o2.filter(o => +o.ib === IB_MAX).map(o => o.teacher_id));
-      return { t: tl.length, seen: seen.size, kun: kunT.size, obs: o2.length, kunObs: o2.filter(o => +o.ib === IB_MAX).length, pT: hpct(kunT.size, tl.length), pS: hpct(kunT.size, seen.size), pO: hpct(o2.filter(o => +o.ib === IB_MAX).length, o2.length), kunIds: kunT }; };
+      const seen = new Set(o2.map(o => o.teacher_id)), kunT = new Set(o2.filter(o => isKun(o)).map(o => o.teacher_id));
+      return { t: tl.length, seen: seen.size, kun: kunT.size, obs: o2.length, kunObs: o2.filter(o => isKun(o)).length, pT: hpct(kunT.size, tl.length), pS: hpct(kunT.size, seen.size), pO: hpct(o2.filter(o => isKun(o)).length, o2.length), kunIds: kunT }; };
     const fans = [...new Set(T.map(kunFan))].sort(kunFanSort);
     const byFan = fans.map(f => ({ k: f, ...agg(T.filter(t => kunFan(t) === f)) })).filter(x => x.t);
     const byFil = FILIALLAR.filter(f => !fil || f === fil).map(f => ({ k: f, ...agg(T.filter(t => t.filial === f)) })).filter(x => x.t);
     const all = agg(T);
-    const names = [...all.kunIds].map(id => { const t = ids.get(id); const xs = ob.filter(o => o.teacher_id === id && +o.ib === IB_MAX); return { t, n: xs.length, last: xs.map(o => o.day).sort().pop() }; })
+    const names = [...all.kunIds].map(id => { const t = ids.get(id); const xs = ob.filter(o => o.teacher_id === id && isKun(o)); return { t, n: xs.length, last: xs.map(o => o.day).sort().pop() }; })
       .sort((a, b) => kunFanSort(kunFan(a.t), kunFan(b.t)) || b.n - a.n || a.t.full_name.localeCompare(b.t.full_name));
     return { ms, upto, cur: ms === mStart(today()), byFan, byFil, all, names };
   }
@@ -6958,14 +7002,16 @@ window.METODISTLAR = [
     return { mode, m, from: monthStart(m), to, label: monthLabel(m) + (m === monthOf(t) ? ` (1-${+t.slice(8)}-sana)` : ""), pFrom: monthStart(pm), pTo: monthEnd(pm), pLabel: monthLabel(pm) };
   }
   // ===== Oy o'qituvchisi: nomzodlar va infografika (rasm / PDF / e'lon matni) =====
-  const OY_MIN = 98;
+  let OY_MIN = 98;
   // har fan bo'yicha: 98–100% natijalilar + (98% ga yetmasa ham) fan bo'yicha oyning eng yuqori natijasi egasi (best)
   // 2026-11-27: «Boshqa fanlar» guruhida har bir fan alohida — 98% ga hech kim yetmasa ham, shu fan bo'yicha barcha filiallar ichidagi eng yuqori natija egasi
   const oyPick = (g, L) => { L = L.filter(z => z.n >= 1 && z.total !== null && z.total !== undefined && !(z.t.status === "arxiv" && /amaliyot/i.test(z.t.off_reason || "")));
     // 2026-11-27: oy davomida 3 marta ko'rilib, 98–100% natija qayd etganlar — nomzod emas, «Oy o'qituvchisi»
     const xs = L.filter(z => +z.total >= OY_MIN).map(z => ({ ...z, best: false, done: lessonN(z.obs) >= 3 }));
-    if (!xs.length && L.length) { const srt = L.slice().sort((a, b) => b.total - a.total || b.n - a.n), t0 = srt[0];
-      srt.filter(z => +z.total === +t0.total && z.n === t0.n).forEach(z => xs.push({ ...z, best: true })); }   // teng bo'lsa — hammasi
+    // 2026-11-30: 98% ga hech kim yetmasa — 3 marta to'liq ko'rilganlar ichida fan bo'yicha eng yuqori natija egasi ham «Oy o'qituvchisi» (teng bo'lsa — hammasi)
+    if (!xs.length && L.length) { const L3 = L.filter(z => lessonN(z.obs) >= 3), B = L3.length ? L3 : L;
+      const srt = B.slice().sort((a, b) => b.total - a.total || b.n - a.n), t0 = srt[0];
+      srt.filter(z => +z.total === +t0.total && (L3.length || z.n === t0.n)).forEach(z => xs.push({ ...z, best: true, done: lessonN(z.obs) >= 3 })); }
     return { g, xs: xs.sort((a, b) => b.total - a.total || b.n - a.n || a.t.full_name.localeCompare(b.t.full_name)) }; };
   const oyWinners = out => RK_GROUPS.flatMap(g => { const L = out[g] || [];
     if (g !== OTHER_GRP) return [{ ...oyPick(g, L), grp: g }];
@@ -7055,8 +7101,8 @@ window.METODISTLAR = [
       return L.map(l => ctx.measureText(l).width <= maxW ? l : null); };
     const fits = (s0, maxW, sz, b, n) => { const L = wrap(s0, maxW, sz, b); return L.length <= n && L.every(l => l !== null); };
     const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
-    const all = winners.flatMap(w => w.xs), total = all.length, nDone = cur ? all.filter(x => x.done).length : total, nBest = all.filter(x => x.best).length;
-    const stOf = X => X.best ? "best" : !cur || X.done ? "done" : "cand";
+    const all = winners.flatMap(w => w.xs), total = all.length, nDone = cur ? all.filter(x => x.done).length : total, nBest = all.filter(x => x.best && !(cur ? x.done : true)).length;
+    const stOf = X => !cur || X.done ? "done" : X.best ? "best" : "cand";
     const ST = { done: { bg: "#eaf7ee", bd: "#1f9d55", pill: "#1f9d55", t: "🏆 OY O'QITUVCHISI" }, cand: { bg: "#ffffff", bd: "#c9d6e8", pill: "#5d6f88", t: "🏅 NOMZOD" },
       best: { bg: "#fff8e6", bd: "#c9a227", pill: "#b8860b", t: "🥇 FAN BO'YICHA ENG YUQORI" } };
     ctx.fillStyle = "#f5f8fc"; ctx.fillRect(0, 0, W, H);
@@ -7066,7 +7112,7 @@ window.METODISTLAR = [
     txt(`${monthLabel(m)} · ${total} nafar`, W - PAD, 158, 52, "#ffd772", 1, "right");
     txt(label, PAD, 210, 28, "rgba(255,255,255,.9)");
     if (cur) { let x0 = PAD; const leg = (t, col) => { ctx.font = font(26, 1); const w0 = ctx.measureText(YA(t)).width + 36; rr(x0, 236, w0, 46, 23); ctx.fillStyle = col; ctx.fill(); txt(t, x0 + 18, 268, 26, "#ffffff", 1); x0 += w0 + 16; };
-      leg(`🏆 Oy o'qituvchisi — ${nDone} nafar (3 marta ko'rilib, ${OY_MIN}–100%)`, ST.done.pill);
+      leg(`🏆 Oy o'qituvchisi — ${nDone} nafar (3 marta ko'rilib, ${OY_MIN}–100% yoki fan bo'yicha eng yuqori)`, ST.done.pill);
       leg(`🏅 Nomzod — ${total - nDone - nBest} nafar (oy oxirigacha natijani saqlasa)`, ST.cand.pill);
       if (nBest) leg(`🥇 Fan bo'yicha eng yuqori — ${nBest}`, ST.best.pill);
     } else txt("👏 Tabriklaymiz! Mehnatingiz uchun rahmat!", PAD, 270, 30, "#ffffff", 1);
@@ -7384,7 +7430,7 @@ window.METODISTLAR = [
     const oyCard = () => P.mode !== "oy" ? "" : `<div class="card oy-card"><div class="card-head"><h2>🏅 ${isCur ? (winners.some(w => w.xs.some(x => x.done)) ? "Oy o'qituvchilari va nomzodlar" : "Oy o'qituvchisi nomzodlari") : "Oy o'qituvchilari"} · ${esc(monthLabel(P.m))}${nWin ? ` <span class="badge">${nWin}</span>` : ""}</h2><span class="spacer"></span>
         ${nWin ? `<button class="btn sm" id="oy-exp" title="Infografika: rasm, PDF va e'lon matni">🖼 Rasm / PDF / e'lon</button>` : ""}</div>
       <p class="small muted" style="margin:-4px 0 10px">${isCur ? `Oy davomida <b>${OY_MIN}–100%</b> natija qayd etgan ustozlar (1 marta ko'rilgan bo'lsa ham). Oy oxirigacha shu natijani saqlab qolganlar <b>«Oy o'qituvchisi»</b> bo'ladi — soni cheklanmagan. ${OY_MIN}% ga hech kim yetmagan fanda — fan bo'yicha (barcha filiallar ichida) oyning eng yuqori natijasi egasi 🥇. «Boshqa fanlar»da har bir fan alohida.` : `Oy yakunida ${OY_MIN}–100% natija bilan qolgan ustozlar va har fan bo'yicha oyning eng yuqori natijasi egalari 🥇.`}${fil ? " Filial: " + esc(fil) + "." : ""} Ustoz ustiga bosing — tahlillari ochiladi.</p>
-      ${winners.length ? winners.map(w => `<div class="oy-g"><div class="oy-gh">${esc(w.g)} <span class="small muted">· ${w.xs.length} ta</span></div><div class="oy-grid">${w.xs.map(x => `<div class="oy-w click ${w.g === BOG ? "bog" : ""}" data-tid="${x.t.id}" title="Tahlillarni ko'rish"><div class="oy-m">${x.best ? "🥇" : x.done || !isCur ? "🏆" : "🏅"}</div><div style="min-width:0;flex:1"><b>${esc(x.t.full_name)}</b>${isCur && x.done ? ` <span class="kpi-badge ok" title="3 marta ko'rilib, ${OY_MIN}–100% natija qayd etdi">Oy o'qituvchisi</span>` : isCur && !x.best ? ` <span class="kpi-badge" title="Hali 3 marta ko'rilmagan">nomzod</span>` : ""}${x.best ? ` <span class="kpi-badge warn" title="${OY_MIN}% ga yetmagan, lekin shu fan bo'yicha oyning eng yuqori natijasi">fan bo'yicha eng yuqori</span>` : ""}
+      ${winners.length ? winners.map(w => `<div class="oy-g"><div class="oy-gh">${esc(w.g)} <span class="small muted">· ${w.xs.length} ta</span></div><div class="oy-grid">${w.xs.map(x => `<div class="oy-w click ${w.g === BOG ? "bog" : ""}" data-tid="${x.t.id}" title="Tahlillarni ko'rish"><div class="oy-m">${x.done || !isCur ? "🏆" : x.best ? "🥇" : "🏅"}</div><div style="min-width:0;flex:1"><b>${esc(x.t.full_name)}</b>${isCur && x.done ? ` <span class="kpi-badge ok" title="3 marta ko'rilib, ${OY_MIN}–100% natija qayd etdi">Oy o'qituvchisi</span>` : isCur && !x.best ? ` <span class="kpi-badge" title="Hali 3 marta ko'rilmagan">nomzod</span>` : ""}${x.best ? ` <span class="kpi-badge warn" title="${OY_MIN}% ga yetmagan, lekin shu fan bo'yicha oyning eng yuqori natijasi">fan bo'yicha eng yuqori</span>` : ""}
           <div class="small">${esc(canonSubj(x.t.subject) || w.g)} · <b>${esc(x.t.filial || "—")}</b></div>
           <div class="small muted">${x.n} ta kuzatuv${x.ib !== null && x.ib !== undefined ? ` · I ${x.ib}/${IB_MAX}` : ""}${x.ab !== null && x.ab !== undefined ? ` · A ${x.ab}/${abMax(x.t.subject)}` : ""} · <b style="color:#1f9d55">${x.total}%</b></div></div>
           ${isCur && !x.done ? "" : `<button class="btn sm" data-oyp="${esc(w.g)}" data-oyt="${x.t.id}" title="Tabriknoma">🎉</button>`}</div>`).join("")}</div></div>`).join("")
@@ -10855,14 +10901,14 @@ window.METODISTLAR = [
       const rep1 = lvl === "kun" ? mine.find(r => r.report_date === from && isWritten(r)) : null;
       return { p, dept: deptOf(p), wd: wd.length, came: att.filter(x => x.a && !x.a.absent).length, late, abs, exc, arrived: lvl === "kun" && att[0] && att[0].a ? att[0].a : null,
         repN: mine.filter(isWritten).length, repOn, repAt: rep1 ? tmOf(rep1.created_at || rep1.updated_at) : null, rep1, deadline: lvl === "kun" && wd.length ? repDeadline(p, from) : null,
-        les: ob.length, tch: new Set(ob.map(o => o.teacher_id)).size, kunU: ob.filter(o => +o.ib === IB_MAX).length, hol: hl.length, holHal: hl.filter(h => h.res === "hal").length, holPosts: hl.reduce((x, h) => x + (+h.posts || 0), 0),
+        les: ob.length, tch: new Set(ob.map(o => o.teacher_id)).size, kunU: ob.filter(o => isKun(o)).length, hol: hl.length, holHal: hl.filter(h => h.res === "hal").length, holPosts: hl.reduce((x, h) => x + (+h.posts || 0), 0),
         kpi, grade, tGiven: tGiven.length, tDone: tDone.length, tOver, taklif: posts.filter(x => x.kind === "taklif").length, muammo: posts.filter(x => x.kind === "muammo").length };
     });
     const pl = (() => { try { return planCalc(mStart(to), { at: to, subs: [] }); } catch (e) { return null; } })();
     const fil = FILIALLAR.map(f => { const a = hol.filter(h => h.filial === f); return { f, n: a.length, hal: a.filter(h => h.res === "hal").length, vada: a.filter(h => h.res === "vada").length, jav: a.filter(h => h.res === "javobsiz").length, ser: a.filter(h => h.sev === "jiddiy").length, rep: a.filter(h => h.rep).length, posts: a.reduce((x, h) => x + (+h.posts || 0), 0) }; });
     const mz = (S.posts || []).filter(x => x.kind === "muammo"), tkl = (S.posts || []).filter(x => x.kind === "taklif");
     const mzNew = mz.filter(x => inR(x.created_at)), mzHal = mz.filter(x => x.resolved_at && inR(x.resolved_at)), mzOpen = mz.filter(x => ["ochiq", "jarayonda"].includes(x.status)), mzWait = mz.filter(x => x.status === "hal_qilindi");
-    const kunList = [...new Set(obs.filter(o => +o.ib === IB_MAX).map(o => o.teacher_id))].map(id => teacherById(id)).filter(Boolean);
+    const kunList = [...new Set(obs.filter(o => isKun(o)).map(o => o.teacher_id))].map(id => teacherById(id)).filter(Boolean);
     return { lvl, from, to, to0, label: rhLabel(lvl, from, to0), days, staff, obs, hol, fil, pl, mzNew, mzHal, mzOpen, mzWait, tklNew: tkl.filter(x => inR(x.created_at)), kunList, creps, reps };
   }
   const drAge = x => Math.max(0, Math.floor((Date.now() - new Date(x.created_at).getTime()) / 864e5));
@@ -10948,7 +10994,7 @@ window.METODISTLAR = [
     fils.forEach((f, fi) => {
       const ob = R.obs.filter(o => (teacherById(o.teacher_id) || o).filial === f || o.filial === f), hl = R.hol.filter(h => h.filial === f);
       const byT = {}; ob.forEach(o => (byT[o.teacher_id] = byT[o.teacher_id] || []).push(o));
-      const tl = Object.entries(byT).map(([id, a]) => { const t = teacherById(id); return t ? { t, n: a.length, sc: tScore(a, subjGroup(t.subject)), kun: a.some(o => +o.ib === IB_MAX) } : null; }).filter(Boolean);
+      const tl = Object.entries(byT).map(([id, a]) => { const t = teacherById(id); return t ? { t, n: a.length, sc: tScore(a, subjGroup(t.subject)), kun: a.some(o => isKun(o)) } : null; }).filter(Boolean);
       const P = (() => { try { return planCalc(mStart(R.to), { at: R.to, subs: [], fil: f }); } catch (e) { return null; } })();
       if (fi) body += pageBreak();
       body += wPass(D, `${f} filiali — monitoring natijalari`, R.label, [["Filial", f], ["Davr", R.label], ["Tarkib", "akademik (dars kuzatuvi) va intizomiy monitoring natijalari"]]);
@@ -11023,7 +11069,7 @@ window.METODISTLAR = [
     const months = []; for (let m = mStart(from); m <= to; m = mStart(addD(mEndOf(m), 1))) months.push(m);
     const mLab = m => `${mLabel(m)}${m < from ? "" : ""}`, mRange = m => [m < from ? from : m, mEndOf(m) > to ? to : mEndOf(m)];
     const tsc = a => { const v = a.map(o => { const t = teacherById(o.teacher_id); return t ? tScore([o], subjGroup(t.subject)).total : null; }).filter(x => x !== null); return v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length * 10) / 10 : null; };
-    const tsum = a => ({ n: a.length, t: new Set(a.map(o => o.teacher_id)).size, ib: avg(a.map(o => o.ib)), ab: avg(a.map(o => o.ab)), tot: tsc(a), kun: new Set(a.filter(o => +o.ib === IB_MAX).map(o => o.teacher_id)).size, kunN: a.filter(o => +o.ib === IB_MAX).length });
+    const tsum = a => ({ n: a.length, t: new Set(a.map(o => o.teacher_id)).size, ib: avg(a.map(o => o.ib)), ab: avg(a.map(o => o.ab)), tot: tsc(a), kun: new Set(a.filter(o => isKun(o)).map(o => o.teacher_id)).size, kunN: a.filter(o => isKun(o)).length });
     const A = tsum(obs), posts = (S.posts || []).filter(x => inR(x.created_at)), mz = posts.filter(x => x.kind === "muammo"), tk = posts.filter(x => x.kind === "taklif");
     const tasks = (S.tasks || []).filter(x => inR(x.created_at)), repsW = X.reps.filter(isWritten);
     const T = (S.teachers || []).filter(t => !tPool(t) && !tArch(t));
@@ -11073,7 +11119,7 @@ window.METODISTLAR = [
             return { cells: [{ v: f, b: 1 }, String(a.length), `${g} / ${pl}`, { v: pv(pc), b: 1, ...(wPct((pc ?? 0) / 100) || {}) }, String(a.filter(r => r.st === "zero").length), ms.length ? ms.map(p => p.full_name).join(", ") : "Akademik bo'lim rahbari"] }; })); } } catch (e) {}
     // eng yaxshi va past
     const byT = {}; obs.forEach(o => (byT[o.teacher_id] = byT[o.teacher_id] || []).push(o));
-    const tl = Object.entries(byT).map(([id, a]) => { const t = teacherById(id); return t ? { t, n: a.length, sc: tScore(a, subjGroup(t.subject)).total, kun: a.filter(o => +o.ib === IB_MAX).length } : null; }).filter(z => z && z.sc !== null);
+    const tl = Object.entries(byT).map(([id, a]) => { const t = teacherById(id); return t ? { t, n: a.length, sc: tScore(a, subjGroup(t.subject)).total, kun: a.filter(o => isKun(o)).length } : null; }).filter(z => z && z.sc !== null);
     const tCols = full([{ h: "№", w: 600, al: "center" }, { h: "Ustoz", w: 0 }, { h: "Fan", w: 2600 }, { h: "Filial", w: 2200 }, { h: "Kuzatuvlar", w: 1300, al: "center" }, { h: "Natija", w: 1300, al: "center" }, { h: "🏅 marta", w: 1200, al: "center" }]);
     const tRow = (z, i, c) => ({ cells: [String(i + 1), { v: z.t.full_name, b: 1 }, canonSubj(z.t.subject) || "—", z.t.filial || "—", String(z.n), { v: `${z.sc}%`, b: 1, c }, String(z.kun)] });
     const top = tl.filter(z => z.n >= 2).sort((a, b) => b.sc - a.sc || b.n - a.n).slice(0, 25), low = tl.filter(z => z.sc < PROB_LOW).sort((a, b) => a.sc - b.sc);
@@ -11871,7 +11917,7 @@ window.METODISTLAR = [
   // bog'lanish holati: aniq / ism farqli / filial farqli / HRda ketgan / HRda yo'q
   function hrState(x, H) {
     const h = x.hr_id ? H[x.hr_id] : null;
-    if (!h) return { k: "none", h: null, txt: "HRda yo'q", cls: "missing" };
+    if (!h) return x.hr_note ? { k: "note", h: null, txt: "HRda yo'q · ishlayapti", cls: "yuborildi" } : { k: "none", h: null, txt: "HRda yo'q", cls: "missing" };
     if (!h.active) return { k: "gone", h, txt: "HRda ketgan", cls: "overdue" };
     if (h.filial !== x.filial) return { k: "fil", h, txt: "Filial farqli", cls: "jarayonda" };
     const a = hrKey(x.full_name), b = hrKey(h.full_name);
@@ -11917,11 +11963,11 @@ window.METODISTLAR = [
       const L = (v === "ak" ? akSt : amSt).filter(r => inF(r.x) && inQ(r.x));
       const stf = S.ui.hrS || "", L2 = L.filter(r => !stf || r.s.k === stf).sort((a, b) => sortN(a.x, b.x));
       const sc = (k, l) => { const n = cnt(L, k); return n || k === "" ? `<button type="button" class="chip-btn sm ${stf === k ? "on" : ""}" data-hrs="${k}">${l} <b>${k ? n : L.length}</b></button>` : ""; };
-      body.innerHTML = `<div class="chips" style="margin-bottom:10px">${sc("", "Hammasi")}${sc("ok", "Bog'langan")}${sc("nm", "Ism yozilishi farqli")}${sc("fil", "Filial farqli")}${sc("gone", "HRda ketgan")}${sc("none", "HRda yo'q")}</div>` +
+      body.innerHTML = `<div class="chips" style="margin-bottom:10px">${sc("", "Hammasi")}${sc("ok", "Bog'langan")}${sc("nm", "Ism yozilishi farqli")}${sc("fil", "Filial farqli")}${sc("gone", "HRda ketgan")}${sc("note", "HRda yo'q · ishlayapti")}${sc("none", "HRda yo'q")}</div>` +
         tbl(["Ustoz (portalda)", "Filial", "Fan", "HR bo'yicha", "Holat", boss ? "" : null].filter(x => x !== null), L2.map(({ x, s }) => `<tr>
           <td><b>${esc(x.full_name)}</b></td><td>${esc(x.filial || "—")}</td><td>${esc(v === "ak" ? canonSubj(x.subject) || "—" : x.subject || "—")}</td>
           <td>${s.h ? `${esc(s.h.full_name)}<div class="small muted">${esc([s.h.lavozim, s.h.filial !== x.filial ? s.h.filial : ""].filter(Boolean).join(" · "))}</div>` : `<span class="muted">—</span>`}</td>
-          <td>${pill(s.cls, s.txt)}</td>
+          <td>${pill(s.cls, s.txt)}${x.hr_note && s.k === "note" ? `<div class="small muted">${esc(x.hr_note)}</div>` : ""}</td>
           ${boss ? `<td style="white-space:nowrap"><button class="btn sm" data-hrl="${v}|${x.id}">${s.h ? "Bog'lanish" : "Bog'lash"}</button> <button class="btn sm ghost" data-hrm="${v}|${x.id}" title="Turini o'zgartirish">${v === "ak" ? "→ Amaliyot" : "→ Akademik"}</button></td>` : ""}</tr>`));
       $$("[data-hrs]", body).forEach(b => b.onclick = () => { S.ui.hrS = b.dataset.hrs; rr(); });
     } else if (v === "free") {
@@ -11956,11 +12002,13 @@ window.METODISTLAR = [
     const m = openModal(`HR bog'lanishi — ${esc(x.full_name)}`, `
       <p class="small muted" style="margin-top:0">${k === "ak" ? "Akademik" : "Amaliyot"} ustoz · ${esc(x.filial || "—")}. ${cur ? `Hozir: <b>${esc(cur.full_name)}</b> (${esc(cur.filial)}, ${esc(cur.lavozim || "—")}).` : "Hozir HR ro'yxatiga bog'lanmagan."}</p>
       <div class="field"><label>HR ro'yxatidagi xodim (bog'lanmaganlar; shu filialdagilar tepada)</label>
-        <select id="hl-s"><option value="">— tanlang —</option>${L.map(h => `<option value="${h.id}">${esc(h.full_name)} — ${esc(h.filial)}${h.lavozim ? ", " + esc(h.lavozim) : ""}</option>`).join("")}</select></div>`,
+        <select id="hl-s"><option value="">— tanlang —</option>${L.map(h => `<option value="${h.id}">${esc(h.full_name)} — ${esc(h.filial)}${h.lavozim ? ", " + esc(h.lavozim) : ""}</option>`).join("")}</select></div>
+      ${cur ? "" : `<div class="field"><label>Yoki izoh: HR faylida yo'q, lekin ishlayapti</label><div class="row" style="gap:8px"><input id="hl-n" value="${esc(x.hr_note || "")}" placeholder="Masalan: ishlayapti, HRga hali kiritilmagan"><button class="btn" id="hl-ns" type="button">Saqlash</button></div></div>`}`,
       `${cur ? `<button class="btn ghost" id="hl-x">Bog'lanishni uzish</button>` : ""}<span class="spacer"></span><button class="btn" data-close>Bekor</button><button class="btn primary" id="hl-ok">Bog'lash</button>`);
     const kind = k === "ak" ? "akademik" : "amaliyot";
     $("#hl-ok", m).onclick = async e => { const hid = $("#hl-s", m).value; if (!hid) return toast("Xodimni tanlang", true); e.target.disabled = true;
       try { await db.hrSetLink(kind, x.id, hid); closeModal(); after("Bog'landi"); } catch (er) { toast(er.message, true); e.target.disabled = false; } };
+    if (!cur) $("#hl-ns", m).onclick = async e => { e.target.disabled = true; try { await db.hrSetNote(kind, x.id, $("#hl-n", m).value); closeModal(); after("Izoh saqlandi"); } catch (er) { toast(er.message, true); e.target.disabled = false; } };
     if (cur) $("#hl-x", m).onclick = async e => { e.target.disabled = true; try { await db.hrSetLink(kind, x.id, null); closeModal(); after("Bog'lanish uzildi"); } catch (er) { toast(er.message, true); e.target.disabled = false; } };
   }
   function hrMoveModal(k, x, after) {
@@ -12013,6 +12061,132 @@ window.METODISTLAR = [
     $("#hu-ok", m).onclick = async e => { e.target.disabled = true;
       try { const r = await db.hrImport(P.rows, true); closeModal(); after(`HR ro'yxati yangilandi${r.boglandi ? ` — ${r.boglandi} ta ustoz bog'landi` : ""}`); } catch (er) { toast(er.message, true); e.target.disabled = false; } };
   }
+  // ---- 85: Sozlamalar (16), O'zgarishlar jurnali (17), Ma'lumot sog'ligi (18)
+  const SETS = [
+    { k: "plan_base", l: "Oylik ko'rish rejasi (maktab ustozi)", d: 3, min: 1, max: 10, set: v => PLAN_BASE = v, h: "Har bir ustoz oyiga necha marta ko'rilishi kerak. Telegram hisobotlari ham shu qiymatdan oladi." },
+    { k: "plan_bog", l: "Oylik ko'rish rejasi (bog'cha)", d: 4, min: 1, max: 10, set: v => PLAN_BOG = v, h: "Bog'cha ustozlari uchun." },
+    { k: "gap_days", l: "Kuzatuvlar oralig'i (ish kuni)", d: 5, min: 1, max: 15, set: v => GAP_DAYS = v, h: "«Rejaga ulgurmasligi mumkin» hisobida har necha ish kunida bitta kuzatuv deb olinadi." },
+    { k: "over_n", l: "Ortiqcha ko'rish chegarasi", d: 6, min: 3, max: 20, set: v => OVER_N = v, h: "Oyiga shundan ko'p ko'rilgan ustoz «Muvozanat» ro'yxatiga tushadi." },
+    { k: "oy_min", l: "«Oy o'qituvchisi» uchun eng kam foiz", d: 98, min: 50, max: 100, set: v => OY_MIN = v, h: "Shu foizdan past bo'lsa ham har fandan bittadan nomzod chiqadi; shu foiz va 3 marta ko'rilganlar «Oy o'qituvchisi» bo'ladi." },
+    { k: "hol_week_lim", l: "Haftalik takroriy holat chegarasi", d: 10, min: 2, max: 50, set: v => HOL_WEEK_LIM = v, h: "Bir xil muammo haftasiga shundan ko'p takrorlansa — «Jiddiy» ogohlantirish." },
+    { k: "revisit_days", l: "Past ball olgan ustozni qayta ko'rish (kun)", d: 14, min: 3, max: 45, set: v => REVISIT_DAYS = v, h: "" },
+    { k: "long_days", l: "«Uzoq ko'rilmagan» chegarasi (kun)", d: 7, min: 3, max: 30, set: v => LONG_DAYS = v, h: "" },
+  ];
+  function applySettings(st) { S.settings = st || {}; SETS.forEach(x => { const v = +((st || {})[x.k]); if (Number.isFinite(v) && v >= x.min && v <= x.max) x.set(v); }); }
+  const CL_TBL = { teachers: "Akademik ustoz", amal_teachers: "Amaliyot ustozi", teacher_plan: "Oylik reja", obs_extra: "Qo'shimcha kuzatuv", portal_settings: "Sozlama", profiles: "Xodim", teacher_obs: "Kuzatuv balli" };
+  const CL_KEY = { full_name: "Ism", filial: "Filial", subject: "Fan", status: "Holat", plan: "Reja", note: "Sabab", hr_id: "HR bog'lanishi", hr_note: "HR izohi", ib: "Intizomiy", ab: "Akademik", role: "Lavozim (rol)", active: "Faol", ceo_id: "Rahbari", left_at: "Ketgan sana", value: "Qiymat", off_from: "Ta'til boshi", off_to: "Ta'til oxiri", off_reason: "Ta'til sababi", lead_class: "Sinf rahbarligi", extra: "Qo'shimcha", left_note: "Ketish izohi" };
+  PAGES.sozlamalar = async page => {
+    if (!S.me || S.me.role !== "asoschi") return PAGES.bosh(page);
+    const tab = S.ui.szT || "s", rr = () => { if (curRoute() === "sozlamalar") PAGES.sozlamalar(page); };
+    page.innerHTML = head("Sozlamalar", "Portal qoidalari bir joyda; har bir o'zgarish jurnalga yoziladi. Ma'lumot sog'ligi har ish kuni 07:40 da Telegramga ham keladi.") +
+      `<div class="tabs">${[["s", "Sozlamalar"], ["h", "Ma'lumot sog'ligi"], ["j", "O'zgarishlar jurnali"]].map(([k, l]) => `<button data-szt="${k}" class="${tab === k ? "active" : ""}">${l}</button>`).join("")}</div><div id="sz-b"><div class="card empty">Yuklanmoqda…</div></div>`;
+    $$("[data-szt]", page).forEach(b => b.onclick = () => { S.ui.szT = b.dataset.szt; rr(); });
+    const B = $("#sz-b", page);
+    if (tab === "s") {
+      let st = {}; try { st = await db.getSettings(); } catch (e) {}
+      B.innerHTML = `<div class="card">${SETS.map(x => `<div class="field" style="margin-bottom:14px"><label>${esc(x.l)} <span class="small muted">(standart: ${x.d})</span></label>
+        <div class="row" style="gap:8px;align-items:center"><input type="number" data-szk="${x.k}" min="${x.min}" max="${x.max}" value="${esc(st[x.k] ?? x.d)}" style="max-width:120px"><button class="btn sm" data-szs="${x.k}">Saqlash</button></div>
+        ${x.h ? `<div class="small muted" style="margin-top:4px">${esc(x.h)}</div>` : ""}</div>`).join("")}</div>`;
+      $$("[data-szs]", B).forEach(b => b.onclick = async () => { const x = SETS.find(z => z.k === b.dataset.szs), v = +$(`[data-szk="${x.k}"]`, B).value;
+        if (!Number.isFinite(v) || v < x.min || v > x.max) return toast(`${x.min} dan ${x.max} gacha son kiriting`, true);
+        b.disabled = true; try { await db.setSetting(x.k, v); x.set(v); S.settings[x.k] = v; toast("Saqlandi — jurnalga yozildi"); } catch (e) { toast(e.message, true); } b.disabled = false; });
+    } else if (tab === "h") {
+      let R = []; try { R = await db.dataHealth(); } catch (e) { B.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; }
+      const ic = r => !r.soni ? "✅" : r.daraja === "xato" ? "🔴" : r.daraja === "diqqat" ? "🟡" : "ℹ️";
+      B.innerHTML = `<p class="small muted" style="margin:0 0 10px">Har bir tekshiruv bazadagi asl ma'lumotdan hisoblanadi. 🔴 — tuzatish kerak, 🟡 — ko'rib chiqish kerak, ℹ️ — ma'lumot uchun.</p>
+        <div class="stack">${R.map(r => `<div class="card" style="padding:12px 14px"><div class="row" style="gap:10px;align-items:center"><span style="font-size:18px">${ic(r)}</span><b style="flex:1">${esc(r.nom)}</b><span class="badge" style="${r.soni ? "" : "background:var(--ok,#16a34a)"}">${r.soni}</span></div>
+          ${r.soni && r.misol ? `<div class="small muted" style="margin-top:6px;white-space:pre-wrap">${esc(r.misol)}</div>` : ""}</div>`).join("")}</div>`;
+    } else {
+      let L = []; try { L = await db.changeLog(300); } catch (e) { B.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; }
+      const v = x => x === null || x === undefined || x === "" ? "—" : typeof x === "object" ? JSON.stringify(x) : String(x);
+      const df = d => d ? Object.entries(d).map(([k, [a, b]]) => `${esc(CL_KEY[k] || k)}: ${k === "hr_id" ? (a ? "bor" : "—") + " → " + (b ? "bor" : "—") : `${esc(v(a))} → <b>${esc(v(b))}</b>`}`).join("<br>") : "";
+      const opT = o => o === "insert" ? "qo'shildi" : o === "delete" ? "o'chirildi" : "o'zgardi";
+      B.innerHTML = L.length ? `<div class="card" style="padding:0"><div class="table-wrap"><table class="mt-tbl"><thead><tr><th>Vaqt</th><th>Kim</th><th>Nima</th><th>Kimga / nimaga</th><th>O'zgarish</th></tr></thead><tbody>
+        ${L.map(r => `<tr><td class="small" style="white-space:nowrap">${fmtDate(r.at)} ${String(new Date(r.at).toTimeString()).slice(0, 5)}</td><td class="small">${esc(r.by ? nameOf(r.by) : "tizim")}</td><td class="small">${esc(CL_TBL[r.tbl] || r.tbl)} ${opT(r.op)}</td><td><b>${esc(r.nom || "—")}</b></td><td class="small">${df(r.diff)}</td></tr>`).join("")}</tbody></table></div></div>`
+        : `<div class="card empty">Hali o'zgarish yozilmagan — jurnal 27-noyabrdan yuritiladi.</div>`;
+    }
+  };
+  // ---- 11: «Ishlar» markazi — barcha bo'limlardan sizni kutayotgan ishlar bitta ro'yxatda
+  const ishSafe = f => { try { return f(); } catch (e) { return null; } };
+  function ishList() {
+    const me = S.me, out = [], add = (grp, x) => out.push({ grp, ...x });
+    (ishSafe(todayItems) || []).forEach(x => add(x.done === false ? (x.bad ? "a" : "b") : x.done === null ? "b" : "z", x));
+    if (chatOn()) { const n = +chatBadge() || 0; if (n) add("a", { done: false, txt: me.role === "asoschi" ? `Chatda ${n} ta o'qilmagan xabar` : `Chatda ${n} ta javob kutayotgan savol/xabar`, href: "#/chat" }); }
+    if (wtOn()) { const n = +wtBadge() || 0; if (n) add("b", { done: false, txt: `Haftalik topshiriqlar: ${n} ta e'tibor talab qiladi`, href: "#/haftalik" }); }
+    const ls = ishSafe(() => lessonsFor(me).filter(l => !lessonSeen(me, l.id)).length) || 0; if (ls) add("c", { done: false, txt: `O'rganish: ${ls} ta yangi dars`, href: "#/organish" });
+    if (canMetAdmin()) { const n = (ishSafe(tqPending) || []).length; if (n) add("a", { done: false, txt: `Ustoz so'rovlari tasdiq kutyapti: ${n} ta`, sub: "Ishdan ketgan / yangi ustoz", href: "#/yordam" }); }
+    if (me.role === "asoschi" && S.hr) {
+      const H = hrById(), AK = (S.teachers || []).filter(x => !tArch(x) && !isBogT(x)), AM = S.amal ? amLive() : [];
+      const gone = [...AK, ...AM].filter(x => x.hr_id && H[x.hr_id] && !H[x.hr_id].active).length, none = [...AK.filter(x => String(x.subject || "").trim()), ...AM].filter(x => !x.hr_id && !x.hr_note).length;
+      if (gone) add("b", { done: false, txt: `HR faylidan chiqqan, portalda faol: ${gone} ta`, sub: "Ketgan bo'lsa arxivlang", href: "#/hr-royxat" });
+      if (none) add("c", { done: false, txt: `HR ro'yxatiga bog'lanmagan ustozlar: ${none} ta`, href: "#/hr-royxat" });
+    }
+    if (S._health) S._health.filter(r => r.soni && r.daraja !== "info").forEach(r => add(r.daraja === "xato" ? "a" : "c", { done: false, txt: `${r.nom}: ${r.soni} ta`, sub: r.misol ? String(r.misol).slice(0, 140) : "", href: "#/sozlamalar", h: 1 }));
+    return out;
+  }
+  PAGES.ishlar = async page => {
+    if (!S.me || !isStaff()) return PAGES.bosh(page);
+    const G = { a: "🔴 Shoshilinch", b: "🟡 Bugun", c: "🔵 Kutilmoqda", z: "✅ Bajarilgan" };
+    const draw = () => { if (curRoute() !== "ishlar") return; const L = ishList();
+      page.innerHTML = head("Ishlar", "Portalning barcha bo'limlaridan sizni kutayotgan ishlar — bitta ro'yxatda. Bosing — kerakli joy ochiladi.") +
+        (L.filter(x => x.grp !== "z").length ? "" : `<div class="card empty" style="margin-bottom:12px">🎉 Hozircha sizni kutayotgan ish yo'q.</div>`) +
+        Object.keys(G).map(g => { const X = L.filter(x => x.grp === g); return X.length ? `<h3 style="margin:16px 0 8px">${G[g]} <span class="small muted">(${X.length})</span></h3>
+          <div class="stack">${X.map(x => `<a class="card list-item click" href="${x.href || "#/bosh"}" style="text-decoration:none;color:inherit;padding:12px 14px"><div style="flex:1;min-width:0"><b>${esc(x.txt)}</b>${x.sub ? `<div class="small muted">${esc(x.sub)}</div>` : ""}</div><span class="muted">›</span></a>`).join("")}</div>` : ""; }).join(""); };
+    draw();
+    const jobs = [];
+    if (S.me.role === "asoschi" && !S.hr) jobs.push(hrReload());
+    if (S.me.role === "asoschi" && amalSee() && !S.amal) jobs.push(amalReload());
+    if ((S.me.role === "asoschi" || canMetAdmin()) && db.dataHealth && (!S._healthAt || Date.now() - S._healthAt > 10 * 60e3)) jobs.push(db.dataHealth().then(r => { S._health = r; S._healthAt = Date.now(); }).catch(() => {}));
+    if (jobs.length) { await Promise.all(jobs); draw(); }
+  };
+  // ---- 14: Xodim kartasi — shu oydagi ishlari asl ma'lumotdan (kuzatuvlar, hisobotlar, topshiriqlar, chat)
+  function staffMonthHtml(p) {
+    const ms = mStart(today()), t = today();
+    const ob = (S.tobs || []).filter(o => o.author_id === p.id && o.day >= ms && o.day <= t);
+    const reps = (S.reports || []).filter(r => r.author_id === p.id && r.report_date >= ms && r.report_date <= t);
+    const wr = reps.filter(isWritten), gr = reps.filter(isGraded), avgG = gr.length ? Math.round(gr.reduce((a, r) => a + +r.grade, 0) / gr.length * 10) / 10 : null;
+    const tk = (S.tasks || []).filter(x => x.assigned_to === p.id), act = tk.filter(x => ACTIVE_T.includes(x.status)), od = tk.filter(isOverdue);
+    const q = S.me.role === "asoschi" ? chatPendQ(p.id) : 0;
+    const fil = [...new Set(ob.map(o => o.filial).filter(Boolean))];
+    const st = [stat("Hisobotlar", `${wr.length}`), stat("O'rtacha baho", avgG === null ? "—" : `${avgG}/10`), stat("Faol topshiriq", act.length, od.length ? "bad" : ""), ...(ob.length || deptOf(p) === "akademik" ? [stat("Ko'rgan darslari", ob.length), stat("Ustozlar", new Set(ob.map(o => o.teacher_id)).size), stat("🏅 Kun ustozi", ob.filter(isKun).length)] : [])];
+    return `<h3 style="margin-top:18px">📌 ${esc(mLabel(ms))} — xodim kartasi</h3><div class="stats" style="grid-template-columns:repeat(${Math.min(st.length, 6)},1fr)">${st.join("")}</div>
+      <div class="small muted" style="margin-top:6px">${[od.length ? `Muddati o'tgan topshiriq: ${od.length}` : "", fil.length ? `Borgan filiallari: ${fil.map(esc).join(", ")}` : "", q ? `Chatda javob kutayotgan savol: ${q}` : ""].filter(Boolean).join(" · ") || "Ma'lumotlar portaldagi asl yozuvlardan olinadi."}</div>`;
+  }
+  // ---- 19–20: Oylik natijalar arxivi (har oy 1-sanasida muzlatiladi)
+  PAGES.arxiv = async page => {
+    if (!S.me || !(S.me.role === "asoschi" || S.me.role === "ceo" || canMetAdmin())) return PAGES.bosh(page);
+    page.innerHTML = head("Oylik arxiv", "Har oy 1-sanasida o'tgan oy natijalari muzlatib saqlanadi — keyin ma'lumot o'zgarsa ham arxiv o'zgarmaydi.") + `<div id="ar-b"><div class="card empty">Yuklanmoqda…</div></div>`;
+    let A = []; try { A = await db.listArchive(); } catch (e) { $("#ar-b", page).innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; }
+    if (curRoute() !== "arxiv") return;
+    const months = [...new Set(A.map(x => String(x.month).slice(0, 10)))].sort().reverse();
+    const m = months.includes(S.ui.arM) ? S.ui.arM : months[0], rr = () => PAGES.arxiv(page);
+    const B = $("#ar-b", page), boss = S.me.role === "asoschi";
+    const saveBtn = boss ? `<button class="btn" id="ar-save">💾 Joriy oy holatini saqlash</button>` : "";
+    if (!m) { B.innerHTML = `<div class="card empty">Arxiv hali bo'sh — birinchi yakuniy arxiv 1-dekabr kuni noyabr uchun yoziladi.</div>${saveBtn}`; }
+    else {
+      const R = A.filter(x => String(x.month).slice(0, 10) === m), J = (R.find(x => x.kind === "jami") || {}).data || {};
+      const F = R.filter(x => x.kind === "filial").sort((a, b) => (b.data.natija_foiz ?? -1) - (a.data.natija_foiz ?? -1));
+      const q = hrKey(S.ui.arQ || ""), T = R.filter(x => x.kind === "ustoz" && (!q || hrKey(x.data.ism).includes(q))).sort((a, b) => (a.data.filial || "").localeCompare(b.data.filial || "") || (a.data.ism || "").localeCompare(b.data.ism || ""));
+      const pc = v => v === null || v === undefined ? "—" : v + "%";
+      B.innerHTML = `<div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><select id="ar-m" style="width:auto">${months.map(x => `<option value="${x}" ${x === m ? "selected" : ""}>${esc(mLabel(x))}</option>`).join("")}</select>
+          <button class="btn" id="ar-x">⬇ Excel</button>${saveBtn}<span class="small muted" style="align-self:center">Muzlatilgan: ${esc(J.muzlatildi || "—")}</span></div>
+        <div class="stats">${stat("Kuzatuvlar", J.kuzatuv ?? "—")}${stat("Ko'rilgan ustozlar", J.ustoz ?? "—")}${stat("🏅 Kun ustozi", J.kun ?? "—")}${stat("Reja bajarilishi", J.reja ? `${J.korildi}/${J.reja} · ${Math.round(J.korildi / J.reja * 1000) / 10}%` : "—")}</div>
+        <div class="card" style="padding:0;margin-top:14px"><div class="table-wrap"><table class="mt-tbl"><thead><tr><th>Filial</th><th>Natija (ball foizi)</th><th>Reja bajarilishi</th><th>Ustozlar</th><th>Kun ustozi</th></tr></thead><tbody>
+          ${F.map(x => `<tr><td><b>${esc(x.key)}</b></td><td>${pc(x.data.natija_foiz)}</td><td>${x.data.korildi}/${x.data.reja} · ${pc(x.data.reja_foiz)}</td><td>${x.data.ustoz}</td><td>${x.data.kun}</td></tr>`).join("")}</tbody></table></div></div>
+        <div class="row" style="margin:16px 0 8px;gap:8px"><h3 style="margin:0">Ustozlar <span class="small muted">(${T.length})</span></h3><span class="spacer"></span><input id="ar-q" placeholder="Ism bo'yicha" value="${esc(S.ui.arQ || "")}" style="max-width:220px"></div>
+        <div class="card" style="padding:0"><div class="table-wrap"><table class="mt-tbl"><thead><tr><th>Ustoz</th><th>Fan</th><th>Filial</th><th>Reja</th><th>Kuzatuv</th><th>I</th><th>A</th><th>Foiz</th><th>🏅</th></tr></thead><tbody>
+          ${T.slice(0, 600).map(x => { const d = x.data; return `<tr><td><b>${esc(d.ism)}</b>${d.reja_sabab ? `<div class="small muted">reja: ${esc(d.reja_sabab)}</div>` : ""}</td><td>${esc(d.fan || "—")}</td><td>${esc(d.filial || "—")}</td><td>${d.korildi}/${d.reja}</td><td>${d.kuzatuv ?? 0}</td><td>${d.ib ?? "—"}</td><td>${d.ab ?? "—"}</td><td>${pc(d.foiz)}</td><td>${d.kun || ""}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+      $("#ar-m", B).onchange = e => { S.ui.arM = e.target.value; rr(); };
+      const qi = $("#ar-q", B); let qt; qi.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { S.ui.arQ = qi.value; rr(); }, 350); };
+      $("#ar-x", B).onclick = async () => { try { const X = await loadXlsx(), wb = X.utils.book_new();
+        const s1 = X.utils.aoa_to_sheet([[`Oylik arxiv — ${mLabel(m)}`], [], ["Filial", "Natija %", "Ko'rildi", "Reja", "Reja %", "Ustozlar", "Kun ustozi"], ...F.map(x => [x.key, x.data.natija_foiz, x.data.korildi, x.data.reja, x.data.reja_foiz, x.data.ustoz, x.data.kun])]);
+        const s2 = X.utils.aoa_to_sheet([[`Ustozlar — ${mLabel(m)}`], [], ["Ustoz", "Fan", "Filial", "Ko'rildi", "Reja", "Reja sababi", "Kuzatuvlar", "Intizomiy", "Akademik", "Foiz", "Kun ustozi"],
+          ...R.filter(x => x.kind === "ustoz").map(x => { const d = x.data; return [d.ism, d.fan, d.filial, d.korildi, d.reja, d.reja_sabab || "", d.kuzatuv, d.ib, d.ab, d.foiz, d.kun]; })]);
+        s2["!cols"] = [32, 16, 16, 8, 6, 24, 10, 10, 10, 8, 8].map(w => ({ wch: w }));
+        X.utils.book_append_sheet(wb, s1, "Filiallar"); X.utils.book_append_sheet(wb, s2, "Ustozlar"); X.writeFile(wb, `oylik-arxiv_${m.slice(0, 7)}.xlsx`); toast("Excel fayl yuklandi"); } catch (e) { toast(e.message, true); } };
+    }
+    const sb = $("#ar-save", B); if (sb) sb.onclick = async () => { sb.disabled = true; try { const n = await db.monthCloseNow(mStart(today())); S.ui.arM = mStart(today()); toast(`Saqlandi — ${n} yozuv (oy oxirida yakuniy holat bilan qayta yoziladi)`); rr(); } catch (e) { toast(e.message, true); sb.disabled = false; } };
+  };
   PAGES.bogcha = page => {
     if (!canSeeBog()) return PAGES.bosh(page);
     const fil = S.ui.bgF || "", t = today(), ms = mStart(S.ui.bgM || t);
