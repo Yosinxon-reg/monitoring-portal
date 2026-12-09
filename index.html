@@ -2108,6 +2108,8 @@ window.LESSONS = [
         d.teachers.filter(x => others.includes(x.id)).forEach(x => { k.classes = [...new Set([...(k.classes || []), ...(x.classes || [])])]; if (!k.filial) k.filial = x.filial; if (!k.subject) k.subject = x.subject; });
         d.teachers = d.teachers.filter(x => !others.includes(x.id)); save(); return ok(true); },
       // ---- Ta'til kunlari va avtomatik bo'sh kompyuter qoidalari (demo)
+      async listDam() { return ok([]); },
+      async listBonus() { return ok([]); },
       async listLeaves(from, to) { const d = load(); return ok((d.leaves || []).filter(l => l.to_day >= from && l.from_day <= to)); },
       async addLeaves(rows) { const d = load(); const m = me(); if (m.role !== "asoschi") return fail("Faqat Monitoring bo'limi rahbari belgilaydi");
         d.leaves = d.leaves || []; rows.forEach(r => d.leaves.push({ ...r, id: "lv" + Date.now() + Math.random().toString(36).slice(2, 6), created_by: m.id, created_at: new Date().toISOString() })); save(); return ok(true); },
@@ -2481,6 +2483,8 @@ window.LESSONS = [
       async deleteTeacher(id) { chk(await sb.from("teachers").delete().eq("id", id)); return true; },
       async mergeTeachers(keep, others) { chk(await sb.rpc("merge_teachers", { keep, others })); return true; },
       // ---- Ta'til kunlari va avtomatik bo'sh kompyuter qoidalari
+      async listDam() { const r = await sb.from("dam_kunlari").select("day,nom,faqat_stat").order("day"); return r.error ? [] : r.data; },
+      async listBonus() { const r = await sb.from("kpi_bonus").select("user_id,day,ball,sabab"); return r.error ? [] : r.data; },
       async listLeaves(from, to) { return chk(await sb.from("staff_leaves").select("*").gte("to_day", from).lte("from_day", to).order("from_day")); },
       async addLeaves(rows) { chk(await sb.from("staff_leaves").insert(rows)); return true; },
       async delLeave(id) { chk(await sb.from("staff_leaves").delete().eq("id", id)); return true; },
@@ -2806,7 +2810,13 @@ window.METODISTLAR = [
   const minsToHM = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
   // Ish kuni: yakshanba — hamma uchun dam; 5 kunlik jadvalda — shanba ham; navbatdan tashqari ta'til kunlari
   const onLeave = (p, iso) => !!p && (S.leaves || []).find(l => l.user_id === p.id && l.from_day <= (iso || today()) && (iso || today()) <= l.to_day);
-  const isWorkdayOn = (p, iso) => sched(p).days.includes(dowOf(iso)) && !onLeave(p, iso);
+  // Bayram / qo'shimcha dam olish kunlari (dam_kunlari jadvali) — hech kim uchun ish kuni emas
+  // isDam — statistika/reja hisobi uchun (faqat_stat kunlar ham); isDamFull — hamma uchun dam (xodim ish kuni emas)
+  const isDam = iso => !!(S.dam && S.dam.has(String(iso).slice(0, 10)));
+  const isDamFull = iso => !!(S.damFull && S.damFull.has(String(iso).slice(0, 10)));
+  // Qo'shimcha bonus ballar (kpi_bonus jadvali, masalan bayram kuni ishga chiqqanlar) — 100 balldan alohida
+  const bonusOf = (uid, from, to) => (S.kbonus || []).filter(b => b.user_id === uid && b.day >= from && b.day <= to).reduce((a, b) => a + (+b.ball || 0), 0);
+  const isWorkdayOn = (p, iso) => sched(p).days.includes(dowOf(iso)) && !onLeave(p, iso) && !isDamFull(iso);
   const isWorkday = p => isWorkdayOn(p, today());
   function dueState(p) {
     if (!isWorkday(p)) return "off";
@@ -3108,6 +3118,8 @@ window.METODISTLAR = [
         if (need.length && db.teachersByIds) { try { (await db.teachersByIds(need)).forEach(t => S.helpT[t.id] = t); } catch (e) {} } }
       if (db.listAbsences) { try { S.abs = new Set((await db.listAbsences(addD(today(), -75), today())).map(a => a.user_id + "|" + String(a.day).slice(0, 10))); } catch (e) { S.abs = S.abs || new Set(); } }
       if (db.listLeaves) { try { S.leaves = await db.listLeaves(addD(today(), -62), addD(today(), 120)); } catch (e) { S.leaves = S.leaves || []; } }
+      if (db.listDam) { try { const dk = await db.listDam(); S.dam = new Set(dk.map(r => String(r.day).slice(0, 10))); S.damFull = new Set(dk.filter(r => !r.faqat_stat).map(r => String(r.day).slice(0, 10))); } catch (e) { S.dam = S.dam || new Set(); S.damFull = S.damFull || new Set(); } }
+      if (db.listBonus) { try { S.kbonus = (await db.listBonus()).map(r => ({ ...r, day: String(r.day).slice(0, 10) })); } catch (e) { S.kbonus = S.kbonus || []; } }
       if (db.listMetRules) { try { S.mrules = await db.listMetRules(); } catch (e) { S.mrules = S.mrules || []; } }
       if (db.listMetBookings) { try { await metReload(); } catch (e) { S.mpcs = S.mpcs || []; S.mbook = S.mbook || []; } }
       if ((S.me.role === "asoschi" || isPersonal(S.me)) && db.listSelfLogs) { try { S.slogs = await db.listSelfLogs(addD(today(), -7), today()); } catch (e) { S.slogs = []; } }
@@ -5274,7 +5286,7 @@ window.METODISTLAR = [
   const mStart = iso => String(iso).slice(0, 8) + "01";
   const mEndOf = ms => addD(mStart(addD(mStart(ms), 32)), -1);
   const mLabel = ms => `${OYLAR_B[+ms.slice(5, 7) - 1]} ${ms.slice(0, 4)}`;
-  const isSchoolDay = iso => dowOf(iso) !== 7;
+  const isSchoolDay = iso => dowOf(iso) !== 7 && !isDam(iso);
   function schoolDays(a, b) { let n = 0; for (let d = a; d <= b; d = addD(d, 1)) if (isSchoolDay(d)) n++; return n; }
   // o: { subs, fil, subj, at }  — at: qaysi kun holatiga (standart: bugun)
   // 2026-11-26: reja — bir ustoz bir kunda 1 marta ko'riladi (kunlar sanaladi). Avval bir kunda ko'rilgan har xil darslar
@@ -6192,7 +6204,7 @@ window.METODISTLAR = [
       bonus = W.reduce((a, w) => a + Math.max(0, w.cnt - 10), 0);
       const cur = W.find(w => !w.done);
       R.kuzat = Wd.length ? { r: Wd.reduce((a, w) => a + Math.min(10, w.cnt), 0) / (10 * Wd.length), why: Wd.map(w => `${fmtDate(w.ws)}: ${w.cnt}`).join(" · ") + (cur ? ` · joriy hafta: ${cur.cnt}/10` : "") + (bonus ? ` · bonus +${bonus}` : "") }
-        : { r: null, why: cur ? `joriy hafta: ${cur.cnt}/10 (hafta tugagach hisoblanadi)${bonus ? ` · bonus +${bonus}` : ""}` : "hali hafta yakunlanmagan" };
+        : { r: null, why: cur ? `joriy hafta: ${cur.cnt}/10 (hafta tugagach hisoblanadi)${bonus ? ` · bonus +${bonus}` : ""}` : (ms >= "2026-12-01" ? "dekabrdan majburiy emas — reytingga ta'sir qilmaydi" : "hali hafta yakunlanmagan") };
     } else { R.javob = R.kirit = R.kuzat = { r: null, why: "ma'lumot yuklanmadi" }; }
     // 6) asoschi bahosi
     const rr = (ctx.rates || []).find(x => x.ceo_id === c.id && String(x.month).slice(0, 10) === ms);
@@ -6203,7 +6215,7 @@ window.METODISTLAR = [
     const av = items.filter(x => x.v !== null), sum = rnd(av.reduce((a, x) => a + x.v, 0)), maxA = av.reduce((a, x) => a + x.it.max, 0);
     const final = maxA ? rnd(sum / maxA * 100) : null;
     const auto3 = v3;
-    return { c, ms, items, sum, maxA, final, letter: crLetter(final), rate: rr || null, pending: !auto3 && R.asoschi.r === null, members: mem.length, bonus: auto3 && deptOf(c) === "akademik" ? bonus : 0, auto3 };
+    return { c, ms, items, sum, maxA, final, letter: crLetter(final), rate: rr || null, pending: !auto3 && R.asoschi.r === null, members: mem.length, bonus: (auto3 && deptOf(c) === "akademik" ? bonus : 0) + (S.kbonus || []).filter(b => b.user_id === c.id && b.day.slice(0, 7) === String(ms).slice(0, 7)).reduce((a, b) => a + (+b.ball || 0), 0), auto3 };
   }
   // Topshiriq va eslatmalarni muddatida bajarish (0..1 ball har biriga). Muddatsiz topshiriq — 3 kun ichida.
   // Har bir topshiriq faqat o'zi BERILGAN oy (KPI davri) hisobiga kiradi — keyingi oyga o'tmaydi.
@@ -8175,10 +8187,11 @@ window.METODISTLAR = [
     const sum = cells.reduce((a, c) => a + (c.val || 0), 0);
     const maxT = items.reduce((a, it) => a + it.max, 0);
     const ded = deptOf(p) === "intizomiy" ? izDed(p.id, d, lvl === "hafta" ? addD(d, 6) : addD(d, 13), lvl) : 0;
-    const pct = rnd(Math.max(0, sum / maxT * 100 - ded));
+    const bon = bonusOf(p.id, d, lvl === "kun" ? d : lvl === "hafta" ? addD(d, 6) : addD(d, 13));
+    const pct = rnd(Math.max(0, sum / maxT * 100 - ded) + bon);
     const fin = lvl === "bosqich" ? K.finals.find(r => r.period_start === d && r.user_id === p.id) : null;
     const final = picked ? 100 : fin && fin.final_score !== null ? +fin.final_score : pct;
-    return { p, cells, sum: rnd(sum), maxT, pct, final, ded, overridden: !!fin && !picked, picked, has: cells.some(c => c.val !== null) || !!fin || picked };
+    return { p, cells, sum: rnd(sum), maxT, pct, final, ded, bon, overridden: !!fin && !picked, picked, has: cells.some(c => c.val !== null) || !!fin || picked };
   }
   // 53: haftalik mezonlar uchun portal tavsiyasi (CEO qo'yadi): Baholash — xodim qo'ygan ballar taqsimoti; Tahlil — tavsiyalar
   function softRate(p, from, to) {
