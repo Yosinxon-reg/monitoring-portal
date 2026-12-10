@@ -6485,6 +6485,7 @@ window.METODISTLAR = [
   const avg01 = a => { const v = a.filter(x => x !== null && x !== undefined); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
   const pctTxt = v => v === null ? "—" : Math.round(v * 100) + "%";
   function autoWin(p, it, from, to, reps) {
+    if (KPI_CUSTOM[p.id] && from < KPI_CUSTOM[p.id].from) { from = KPI_CUSTOM[p.id].from; if (from > to) return null; }
     const t = today(), upto = to < t ? to : t, k = it.auto;
     if (k === "topsh") {
       const mine = (S.tasks || []).filter(x => x.assigned_to === p.id && x.created_by !== p.id);
@@ -6550,7 +6551,8 @@ window.METODISTLAR = [
   }
   // Tushuntirish (KPI jadvalida katak ustiga sichqoncha olib borilganda)
   function autoWhy(p, it, lvl, d, reps) {
-    const [f, to] = lvl === "kun" ? [d, d] : lvl === "hafta" ? [d, addD(d, 6)] : [d, addD(d, 13)];
+    let [f, to] = lvl === "kun" ? [d, d] : lvl === "hafta" ? [d, addD(d, 6)] : [d, addD(d, 13)];
+    if (KPI_CUSTOM[p.id] && f < KPI_CUSTOM[p.id].from) f = KPI_CUSTOM[p.id].from;
     if (it.auto === "itreja") { const w = itPlanAt(p, it, to); return w ? w.why : "Ma'lumot yo'q"; }
     if (AUTO_WIN.has(it.auto)) { const r = autoWin(p, it, f, to, reps); return r ? r.why : "Ma'lumot yo'q"; }
     if (it.auto === "keldi") { let c = 0, n = 0, a = 0; for (let x = f; x <= to; x = addD(x, 1)) { if (!isWorkdayOn(p, x) || x < KPI_ANCHOR || x > today()) continue; const k = keldiDay(p, x, reps); k ? c++ : k === 0 ? a++ : n++; }
@@ -8165,6 +8167,7 @@ window.METODISTLAR = [
   // Kunlik: CEO qo'ygani; bo'lmasa "Reja" — shu kungi hisobot bahosidan
   function dayAuto(p, it, d, reps) {
     if (it.per === "hafta") return null;
+    if (KPI_CUSTOM[p.id] && d < KPI_CUSTOM[p.id].from) return null; // shaxsiy KPI — boshlanish sanasigacha hisoblanmaydi
     if (it.auto === "itreja") { const w = itPlanAt(p, it, d); return w ? w.v : null; }
     if (it.auto === "davomat") { const a = attDay(p, d); return a ? (a.excused ? null : rnd(Math.max(0, it.max - a.ded))) : null; }
     if (it.auto === "vaqt") { const x = vaqtDay(p, d, reps); return x === null ? null : rnd(x * it.max); }
