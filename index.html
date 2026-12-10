@@ -5255,7 +5255,7 @@ window.METODISTLAR = [
   const mySubs = () => S.me && S.me.role === "xodim" && !canMetAdmin() ? subsOf(S.me) : [];
   // 66: asosiy fanlar — javobgarlik (KPI «Reja», avtomatik topshiriq, 15-sana so'rovi) shu fanlarda; qolganlari — qo'shimcha
   const mainOf = p => { const all = subsOf(p); const m = [...new Set((p && p.main_subjects || []).map(canonSubj).filter(x => all.includes(x)))]; return m.length ? m : all.length === 1 ? all : []; };
-  const fanMasul = fan => (S.profiles || []).filter(p => p.active && !p.archived && p.role === "xodim" && deptOf(p) === "akademik" && mainOf(p).includes(fan));
+  const fanMasul = fan => (S.profiles || []).filter(p => p.active && !p.archived && p.role === "xodim" && mainOf(p).includes(fan)); // asosiy fan mas'uli boshqa bo'limga o'tsa ham mas'ul bo'lib qoladi
   const inSubs = (subs, s) => !subs || !subs.length || subs.includes(canonSubj(s));
   const inScope = s => inSubs(mySubs(), s);
   // ---- 35: yangi baza (fani yo'q ustozlar) va yordam so'rovi orqali ochilgan ustozlar
