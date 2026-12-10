@@ -6551,6 +6551,7 @@ window.METODISTLAR = [
   // Tushuntirish (KPI jadvalida katak ustiga sichqoncha olib borilganda)
   function autoWhy(p, it, lvl, d, reps) {
     const [f, to] = lvl === "kun" ? [d, d] : lvl === "hafta" ? [d, addD(d, 6)] : [d, addD(d, 13)];
+    if (it.auto === "itreja") { const w = itPlanAt(p, it, to); return w ? w.why : "Ma'lumot yo'q"; }
     if (AUTO_WIN.has(it.auto)) { const r = autoWin(p, it, f, to, reps); return r ? r.why : "Ma'lumot yo'q"; }
     if (it.auto === "keldi") { let c = 0, n = 0, a = 0; for (let x = f; x <= to; x = addD(x, 1)) { if (!isWorkdayOn(p, x) || x < KPI_ANCHOR || x > today()) continue; const k = keldiDay(p, x, reps); k ? c++ : k === 0 ? a++ : n++; }
       return `Ishga kelgan kun — to'liq ball: ${c} kun${a ? ` · rahbar «kelmadi» deb belgilagan: ${a} kun — 0 ball` : ""}${n ? ` · ma'lumot yo'q: ${n} kun — ballni rahbar o'zi qo'yadi` : ""}. Kechikkan kuni ballni rahbar o'zi qo'yadi`; }
@@ -8028,7 +8029,17 @@ window.METODISTLAR = [
   }
 
   // ---- KPI va reyting
+  // Shaxsiy KPI: ayrim xodimlar uchun alohida mezonlar (from — shu sanadan; bosqich/hafta shu sanani o'z ichiga olsa ham amal qiladi)
+  const KPI_CUSTOM = { "dad7201e-14b6-492a-9f45-768d9273d748": { tpl: "intiz_it", from: "2026-12-11" } };
   const KPI_TPL = {
+    intiz_it: { title: "Intizomiy nazorat + Informatika (shaxsiy KPI)", items: [
+      { k: "soni", l: "Topilgan muammolar soni", s: "Soni", max: 20, hint: "posts", auto: "soni", d: "Avtomatik: holatlar soni va og'irligi — yengil 1, o'rta 2, bo'lim rahbari tasdiqlagan jiddiy 4 ball; ish kuniga 6 ball — to'liq. Rahbar o'zgartira oladi" },
+      { k: "sifat", l: "Topilgan muammolar sifati", s: "Sifat", max: 20, auto: "sifat", d: "Avtomatik: to'liq yozilgan holatlar ulushi (turi, joyi, kim bilan bog'liq, og'irligi, natijasi va aniq izoh). Rahbar o'zgartira oladi" },
+      { k: "filial", l: "Biriktirilgan filiallar bilan ishlash", s: "Filial", max: 10, auto: "rejamos", d: "Avtomatik: haftalik rejadagi filialga borgani (hisobotdagi filial bilan mos). Mos kelmagan kun — 0, rahbar ruxsat bersa — maksimal" },
+      { k: "itreja", l: "Informatika: oylik kuzatuv rejasini bajarish", s: "IT reja", max: 25, auto: "itreja", d: "Avtomatik: Informatika oylik rejasi (har ustoz 3 marta) bajarilishi — bugungacha kutilgan sur'atga nisbatan. Rahbar o'zgartira oladi" },
+      { k: "hisobot", l: "Kunlik hisobot o'z vaqtida", s: "Hisobot", max: 10, auto: "vaqt", d: "Avtomatik: kunlik hisobot ish tugaganidan keyin 30 daqiqagacha — to'liq, shu kuni kechroq — 75%, ertasi kuni — 50%, yuborilmasa — 0. Rahbar o'zgartira oladi" },
+      { k: "vaqt", l: "Davomat — ishga o'z vaqtida kelishi", s: "Davomat", max: 10, auto: "keldi", d: "Ishga kelgan kun — to'liq ball. Rahbar «kelmadi» deb belgilagan kun — 0. Kechikib kelgan kuni ballni rahbar o'zi qo'yadi" },
+      { k: "etika", l: "Etika va tashabbus", s: "Etika", max: 5, d: "Jamoadagi muomala, xulq-odob, kiyinish va foydali tashabbuslar — bo'lim rahbari qo'yadi" }] },
     umumiy: { title: "Umumiy nazorat xodimlari", items: [
       { k: "reja", l: "Tasdiqlangan kuzatuv rejasini bajarish", s: "Reja", max: 25, auto: "reja", d: "Kunlik hisobot bahosidan avtomatik (baho/10 × 25); CEO o'zgartira oladi" },
       { k: "dalil", l: "Muammolar asosliligi va dalillar sifati", s: "Dalil", max: 25, d: "Video/vaqt, holat tavsifi, xolislik va tekshiruvga yaroqlilik" },
@@ -8094,6 +8105,8 @@ window.METODISTLAR = [
   // d — sana (2-bosqichdan oldin akademikda eski mezonlar), lvl === "kun" — faqat kunlik mezonlar (haftaliklar CEO tomonidan haftada bir marta)
   const AK_V2 = "2026-11-09";
   const itemsFor = (p, d, lvl) => { if (!p || p.role === "ceo" || isPersonal(p)) return []; if (byFounder(p)) return [SIMPLE];
+    const cu = KPI_CUSTOM[p.id]; if (cu && d) { const end = lvl === "kun" ? d : lvl === "hafta" ? addD(d, 6) : addD(d, 13);
+      if (end >= cu.from) { const its = KPI_TPL[cu.tpl].items; return lvl === "kun" ? its.filter(it => it.per !== "hafta") : its; } }
     const tk = DEPTS[deptOf(p)].tpl; const its = (tk === "akademik" && d && d < AK_V2 ? KPI_TPL.akademik_v1 : KPI_TPL[tk]).items;
     return lvl === "kun" ? its.filter(it => it.per !== "hafta") : its; };
   const KPI_ANCHOR = "2026-10-26"; // 1-bosqich: 26-oktyabr – 8-noyabr, keyin har 14 kun
@@ -8152,6 +8165,7 @@ window.METODISTLAR = [
   // Kunlik: CEO qo'ygani; bo'lmasa "Reja" — shu kungi hisobot bahosidan
   function dayAuto(p, it, d, reps) {
     if (it.per === "hafta") return null;
+    if (it.auto === "itreja") { const w = itPlanAt(p, it, d); return w ? w.v : null; }
     if (it.auto === "davomat") { const a = attDay(p, d); return a ? (a.excused ? null : rnd(Math.max(0, it.max - a.ded))) : null; }
     if (it.auto === "vaqt") { const x = vaqtDay(p, d, reps); return x === null ? null : rnd(x * it.max); }
     if (it.auto === "keldi") { const k = keldiDay(p, d, reps); return k === null ? null : k ? it.max : 0; }
@@ -8166,7 +8180,12 @@ window.METODISTLAR = [
   function weekAuto(p, it, ws, K, reps) { const v = []; for (let i = 0; i < 7; i++) v.push(dayVal(p, it, addD(ws, i), K, reps)); return avgOf(v); }
   const weekVal = (p, it, ws, K, reps) => scoreOf(manAt(K, "hafta", ws, p.id, it.k)) ?? (it.per === "hafta" ? null : weekAuto(p, it, ws, K, reps));
   const bosqAuto = (p, it, ps, K, reps) => avgOf([weekVal(p, it, ps, K, reps), weekVal(p, it, addD(ps, 7), K, reps)]);
+  // Informatika (asosiy fan) oylik rejasi — bugungacha kutilgan sur'atga nisbatan
+  function itPlanAt(p, it, end) { const t = today(), at = end < t ? end : t; const subs = mainOf(p); if (!subs.length) return null;
+    const P = planCalc(mStart(at), { subs, at, bog: "all" }); if (!P.sumPlan) return null;
+    return { v: rnd(it.max * (P.pace ? Math.min(1, (P.got / P.sumPlan) / P.pace) : 1)), why: `${subs.join(", ")}: oylik reja ${P.pct}% (${P.got}/${P.sumPlan}) · ${fmtDate(at)} gacha kutilgan ${Math.round((P.pace || 0) * 100)}%` }; }
   function levelAuto(p, it, lvl, d, K, reps) {
+    if (it.auto === "itreja") { const w = itPlanAt(p, it, lvl === "kun" ? d : lvl === "hafta" ? addD(d, 6) : addD(d, 13)); return w ? w.v : null; }
     if (it.per === "hafta") return lvl === "bosqich" ? avgOf([weekVal(p, it, d, K, reps), weekVal(p, it, addD(d, 7), K, reps)]) : null;
     if (AUTO_WIN.has(it.auto)) { const [f, to] = lvl === "kun" ? [d, d] : lvl === "hafta" ? [d, addD(d, 6)] : [d, addD(d, 13)]; const w = autoWin(p, it, f, to, reps); return w ? w.v : null; }
     if (lvl === "bosqich" && it.k === "reja" && deptOf(p) === "akademik") { const v = planKpi(p, it, d); if (v !== null) { let ok = 0, ev = 0;
@@ -8399,19 +8418,11 @@ window.METODISTLAR = [
     Object.values(byDept).flat().forEach(x => { if (x.inelig) inelOf[x.p.id] = x.inelig; });
     const apps = await appealsLoad();
     const appPend = apps.filter(a => a.status === "kutilmoqda" && canRate(person(a.user_id) || {}));
-    body.innerHTML = `<div class="row" style="margin:14px 0">${sel}<span class="small muted">${how}</span></div>
-      ${appPend.length ? appealsCard(appPend) : ""}
-      ${lvl === "bosqich" && isA ? winCard(byDept, d, { done,
-          right: `<label class="small" style="margin:0">Rahbar tanlovi (ixtiyoriy):</label><select id="kpi-award" style="width:auto"><option value="">— yo'q —</option>${rankPool().map(p => `<option value="${p.id}" ${awardId === p.id ? "selected" : ""}>${esc(p.full_name)}</option>`).join("")}</select>
-            <button class="btn ${done ? "ghost" : "primary"} sm" id="kpi-fin">🏁 ${done ? "Qayta yakunlash" : "Bosqichni yakunlash"}</button>`,
-          foot: (awardId ? `<p class="small muted" style="margin:10px 0 0">Rahbar tanlagan xodimning bu bosqichdagi barcha ballari 100 qilingan.</p>` : "")
-            + (done ? "" : `<p class="small muted" style="margin:10px 0 0">«Bosqichni yakunlash»ni bosganingizda har bir xodimga o'z natijasi va o'rni, 1- va 2-o'rin egalariga tabriknoma boradi.</p>`) }) : ""}
-      ${lvl === "bosqich" && !isA && showSaved ? winCard(saved, d, { done }) + `<div class="card" style="margin-top:16px"><div class="card-head"><h2>📊 ${esc(DEPTS[myDept].l)} reytingi — ${bosqichNo(d)}-bosqich</h2><span class="spacer"></span>${(() => { const me = saved[myDept].find(x => x.p.id === S.me.id); return me && me.rank !== null ? `<span class="pill ${me.rank <= 2 ? "tasdiqlandi" : ""}">Siz: ${me.rank === 0 ? "rahbar tanlovi" : me.rank + "-o'rin"} · ${me.final}%</span>` : ""; })()}</div>${deptRankTable(saved[myDept], S.me.id)}</div>`
-        : lvl === "bosqich" && !isA && S.me.role === "ceo" && Object.keys(byDept).length ? winCard(byDept, d, { done }) : ""}
-      ${lvl === "bosqich" && !isA && !done && S.me.role === "xodim" ? `<div class="note" style="margin:0 0 12px">Bosqich yakunlangach, bu yerda o'rningiz va bo'limingiz reytingi chiqadi.</div>` : ""}
-      ${tabBar(tabs, tab)}
-      ${tab.simple && isA ? `<div class="note" style="margin:0 0 12px">Bu xodimlarni siz baholaysiz: alohida mezonlar yo'q, bitta umumiy ball (100 dan). <b>Maksimal ball</b> tugmasi bir bosishda 100 qo'yadi.</div>` : ""}
-      <div class="card"><div class="card-head"><h2>${LVL[lvl]} ballar · ${label}</h2><span class="spacer"></span>${maxOk ? `<button class="btn sm max-btn" id="kpi-maxall" title="Ro'yxatdagi barcha xodimga 100 ball">★ Hammasiga maksimal ball</button>` : ""}</div><div class="table-wrap">${rows.length ? `<table class="kpi-table"><thead><tr><th>Xodim</th>
+    // Turli mezonli xodimlar (masalan, shaxsiy KPI) — alohida jadvalda
+    const groups = []; rows.forEach(x => { const sig = x.cells.map(c => c.it.k).join("|"); let g = groups.find(z => z.sig === sig);
+      if (!g) { const cu = KPI_CUSTOM[x.p.id]; g = { sig, items: x.cells.map(c => c.it), rows: [], title: cu && sig === KPI_TPL[cu.tpl].items.map(it => it.k).join("|") ? KPI_TPL[cu.tpl].title : (DEPTS[deptOf(x.p)]?.l || "") }; groups.push(g); }
+      g.rows.push(x); });
+    const tblHtml = (items, rows) => `<table class="kpi-table"><thead><tr><th>Xodim</th>
           ${items.map(it => `<th title="${esc(it.l + " — " + it.d)}">${esc(it.s)}<div class="kpi-max">${it.max}${it.auto ? " · avto" : ""}</div></th>`).join("")}
           <th>Jami</th><th>${lvl === "bosqich" ? "Yakuniy" : "Foiz"}</th></tr></thead><tbody>
           ${rows.map(x => `<tr class="${x.picked ? "picked" : ""}"><td><div class="row click" style="gap:8px;flex-wrap:nowrap" data-card="${x.p.id}" title="Ball kartasini ochish">${avatar(x.p.full_name, photoOf(x.p))}<div><b>${esc(x.p.full_name)}</b>${x.picked ? " ⭐" : ""}${stableOf(x.p.id) ? ` <span class="kpi-badge ok" title="Ketma-ket 3 bosqich 90% va undan yuqori">🏅 barqaror</span>` : ""}${softOf[x.p.id] ? ` <span class="kpi-badge warn" title="${esc(softOf[x.p.id])}">⚠ yumshoq baholash</span>` : ""}${inelOf[x.p.id] ? ` <span class="kpi-badge bad" title="1- va 2-o'rin uchun g'oliblik sharti bajarilmagan">✕ ${esc(inelOf[x.p.id])}</span>` : ""}<div class="small kpi-open">Ball kartasi ›</div></div></div></td>
@@ -8425,13 +8436,26 @@ window.METODISTLAR = [
             <td><b>${x.sum}</b><span class="small muted">/${x.maxT}</span></td>
             <td>${lvl === "bosqich" && canRate(x.p) && !x.picked && !(isA && byFounder(x.p)) ? `<input class="kpi-in kpi-final ${x.overridden ? "set" : ""}" type="number" min="0" max="100" step="0.5" data-fu="${x.p.id}" value="${x.overridden ? x.final : ""}" placeholder="${x.pct}">%` : `<b>${x.final}%</b>`}
               ${isA && byFounder(x.p) && !x.picked && !isMax(x) ? `<div><button class="btn sm max-btn" data-max1="${x.p.id}" title="100 ball qo'yish">★ Maksimal ball</button></div>` : ""}</td></tr>`).join("")}
-          </tbody></table>` : `<div class="empty">Bu bo'limda hali xodim yo'q</div>`}</div>
+          </tbody></table>`;
+    body.innerHTML = `<div class="row" style="margin:14px 0">${sel}<span class="small muted">${how}</span></div>
+      ${appPend.length ? appealsCard(appPend) : ""}
+      ${lvl === "bosqich" && isA ? winCard(byDept, d, { done,
+          right: `<label class="small" style="margin:0">Rahbar tanlovi (ixtiyoriy):</label><select id="kpi-award" style="width:auto"><option value="">— yo'q —</option>${rankPool().map(p => `<option value="${p.id}" ${awardId === p.id ? "selected" : ""}>${esc(p.full_name)}</option>`).join("")}</select>
+            <button class="btn ${done ? "ghost" : "primary"} sm" id="kpi-fin">🏁 ${done ? "Qayta yakunlash" : "Bosqichni yakunlash"}</button>`,
+          foot: (awardId ? `<p class="small muted" style="margin:10px 0 0">Rahbar tanlagan xodimning bu bosqichdagi barcha ballari 100 qilingan.</p>` : "")
+            + (done ? "" : `<p class="small muted" style="margin:10px 0 0">«Bosqichni yakunlash»ni bosganingizda har bir xodimga o'z natijasi va o'rni, 1- va 2-o'rin egalariga tabriknoma boradi.</p>`) }) : ""}
+      ${lvl === "bosqich" && !isA && showSaved ? winCard(saved, d, { done }) + `<div class="card" style="margin-top:16px"><div class="card-head"><h2>📊 ${esc(DEPTS[myDept].l)} reytingi — ${bosqichNo(d)}-bosqich</h2><span class="spacer"></span>${(() => { const me = saved[myDept].find(x => x.p.id === S.me.id); return me && me.rank !== null ? `<span class="pill ${me.rank <= 2 ? "tasdiqlandi" : ""}">Siz: ${me.rank === 0 ? "rahbar tanlovi" : me.rank + "-o'rin"} · ${me.final}%</span>` : ""; })()}</div>${deptRankTable(saved[myDept], S.me.id)}</div>`
+        : lvl === "bosqich" && !isA && S.me.role === "ceo" && Object.keys(byDept).length ? winCard(byDept, d, { done }) : ""}
+      ${lvl === "bosqich" && !isA && !done && S.me.role === "xodim" ? `<div class="note" style="margin:0 0 12px">Bosqich yakunlangach, bu yerda o'rningiz va bo'limingiz reytingi chiqadi.</div>` : ""}
+      ${tabBar(tabs, tab)}
+      ${tab.simple && isA ? `<div class="note" style="margin:0 0 12px">Bu xodimlarni siz baholaysiz: alohida mezonlar yo'q, bitta umumiy ball (100 dan). <b>Maksimal ball</b> tugmasi bir bosishda 100 qo'yadi.</div>` : ""}
+      <div class="card"><div class="card-head"><h2>${LVL[lvl]} ballar · ${label}</h2><span class="spacer"></span>${maxOk ? `<button class="btn sm max-btn" id="kpi-maxall" title="Ro'yxatdagi barcha xodimga 100 ball">★ Hammasiga maksimal ball</button>` : ""}</div><div class="table-wrap">${rows.length ? groups.map(g => (groups.length > 1 ? `<h3 style="margin:14px 0 8px">${esc(g.title)}</h3>` : "") + tblHtml(g.items, g.rows)).join("") : `<div class="empty">Bu bo'limda hali xodim yo'q</div>`}</div>
         ${anyEd ? `<p class="small muted" style="margin:10px 0 0">Kulrang raqam — avtomatik (${lvl === "kun" ? "«avto» mezon kunlik hisobot bahosidan" : lvl === "hafta" ? "kunlik ballar o'rtachasi" : "haftalik ballar o'rtachasi"}). Katakka yozsangiz, o'shani qo'yasiz; o'chirsangiz, avtomatikka qaytadi. <b>+</b> / <b>💬</b> — ball uchun izoh (faqat siz va ball egasi ko'radi).</p>` : ""}
       </div>
       ${tab.id === "me" && rows[0] ? `<div class="card" style="margin-top:16px"><div class="card-head"><h2>Ball kartam — ${esc(label)}</h2></div><div id="my-card"></div></div>` : ""}
       <div class="card" style="margin-top:16px"><div class="card-head"><h2>Mezonlar</h2></div>
         <table class="small"><thead><tr><th>Mezon</th><th>Ball</th><th>Kim qo'yadi</th><th class="hide-sm">Nimani o'lchaydi</th></tr></thead><tbody>
-        ${items.map(it => `<tr><td>${esc(it.l)}</td><td>${it.max}</td><td>${it.k === "umumiy" ? pill("tasdiqlandi", "Monitoring bo'limi rahbari") : it.per === "hafta" ? pill("jarayonda", "CEO, haftada bir marta") : it.auto === "davomat" ? pill("jarayonda", "CEO kiritadi, ball avtomatik") : it.auto ? pill("tasdiqlandi", "Avtomatik + CEO") : it.ceoOnly ? pill("", "Asoschi") : pill("jarayonda", "CEO, har kuni")}</td><td class="hide-sm muted">${esc(it.d)}</td></tr>`).join("")}
+        ${(groups.length > 1 ? groups.flatMap((g, gi) => [`<tr><td colspan="4"><b>${esc(g.title)}</b></td></tr>`, ...g.items.map(it => ({ it }))]) : items.map(it => ({ it }))).map(z => typeof z === "string" ? z : (it => `<tr><td>${esc(it.l)}</td><td>${it.max}</td><td>${it.k === "umumiy" ? pill("tasdiqlandi", "Monitoring bo'limi rahbari") : it.per === "hafta" ? pill("jarayonda", "CEO, haftada bir marta") : it.auto === "davomat" ? pill("jarayonda", "CEO kiritadi, ball avtomatik") : it.auto ? pill("tasdiqlandi", "Avtomatik + CEO") : it.ceoOnly ? pill("", "Asoschi") : pill("jarayonda", "CEO, har kuni")}</td><td class="hide-sm muted">${esc(it.d)}</td></tr>`)(z.it)).join("")}
         </tbody></table></div>`;
     const rerun = () => kpiTable(body, lvl);
     $("#kpi-d", body).onchange = e => { S.ui[lvl === "kun" ? "kpiDay" : lvl === "hafta" ? "kpiWeek" : "kpiP"] = e.target.value; rerun(); };
