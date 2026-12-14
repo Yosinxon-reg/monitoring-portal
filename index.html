@@ -5468,7 +5468,7 @@ window.METODISTLAR = [
     catch (e) { console.warn("recFill", e); return false; }
     finally { REC.busy = false; }
   }
-  const recShow = () => !!S.me && S.me.role !== "oqituvchi" && (((deptOf(S.me) === "akademik" && canPlan()) || canMetAdmin()) || recDirected(today()).length > 0 || !!izMy());
+  const recShow = () => !!S.me && S.me.role !== "oqituvchi" && (((deptOf(S.me) === "akademik" && canPlan()) || canMetAdmin()) || recDirected(today()).length > 0 || !!izMy() || (S.me.role === "xodim" && !!KPI_CUSTOM[S.me.id] && mainOf(S.me).length > 0)); // shaxsiy KPI (masalan, Informatika mas'uli) — tavsiyalar ko'rinadi
   // Vidjet: hisobot formasida (va bosh sahifada). onPick(teacher) — bugungi tanlov hisobot qatoriga qo'shiladi
   function recWidget(box, opts = {}) {
     if (!box || !recShow()) { if (box) box.innerHTML = ""; return; }
