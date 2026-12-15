@@ -5371,7 +5371,7 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
     const t = today(), P = planCalc(mStart(t), { fil: opts.fil || "", bog: "all" });
     const skip = opts.skip || new Set();
     const L = r => recLast(r, t), wk = r => { const g = L(r).gap; return g === null ? 1e6 : Math.min(Math.floor(g / 7), 3); };
-    return P.rows.filter(r => r.plan - L(r).n > 0 && !skip.has(r.t.id) && tLive(r.t) && (L(r).gap === null || L(r).gap >= REC_GAP) && (!opts.only || opts.only(r.t)))
+    return P.rows.filter(r => r.plan - L(r).n > 0 && !skip.has(r.t.id) && tLive(r.t) && (L(r).gap === null || L(r).gap >= recGapOf(r.t, t)) && (!opts.only || opts.only(r.t)))
       .sort((a, b) => (wk(b) - wk(a)) || (b.risk - a.risk) || (L(a).n - L(b).n) || ((L(b).gap ?? 1e6) - (L(a).gap ?? 1e6)) || a.t.full_name.localeCompare(b.t.full_name)).slice(0, opts.limit || 8);
   }
   // =====================================================================
@@ -5414,6 +5414,8 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
   //   → bir hafta ichida: rejaga ulgurmaslik xavfi → shu oy kam ko'rilgan → oxirgi marta boshqa xodim ko'rgan → kunlar soni.
   // Bir xil haftalik guruh ichida filiallar ustozlar soniga mos navbatlanadi. Oxirgi 7 kunda ko'rilgan ustoz tavsiya qilinmaydi.
   const REC_GAP = 7;
+  // Dekabr 2026: boshlang'ich ta'limni muddatidan oldin yopish uchun 7 kunlik oraliq qo'llanmaydi (faqat shu kuni ko'rilganlar chiqmaydi)
+  const recGapOf = (t, day) => t && canonSubj(t.subject) === BOSHL && String(day).slice(0, 7) === "2026-12" ? 1 : REC_GAP;
   const RLS = { m: null, at: 0, busy: null };
   async function recSeenLoad(force) {
     if (!db.recLastSeen) return;
@@ -5442,7 +5444,7 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
     const key = r => canonSubj(r.t.subject) + "|" + (r.t.filial || "—");
     const w = {}; scope.forEach(r => { w[key(r)] = (w[key(r)] || 0) + 1; });
     const cand = scope.filter(r => !blocked.has(r.t.id) && !first.includes(r.t.id)).map(r => { const L = recLast(r, day); return { r, L, need: r.plan - L.n }; })
-      .filter(x => x.need > 0 && (x.L.gap === null || x.L.gap >= REC_GAP));
+      .filter(x => x.need > 0 && (x.L.gap === null || x.L.gap >= recGapOf(x.r.t, day)));
     const wk = x => x.L.gap === null ? 1e6 : Math.min(Math.floor(x.L.gap / 7), 3);
     const byMe = x => x.L.by === me ? 1 : 0;
     const cmp = (a, b) => (wk(b) - wk(a)) || (b.r.risk - a.r.risk) || (a.L.n - b.L.n) || (byMe(a) - byMe(b)) || ((b.L.gap ?? 1e6) - (a.L.gap ?? 1e6)) || a.r.t.full_name.localeCompare(b.r.t.full_name);
