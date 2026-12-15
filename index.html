@@ -4226,7 +4226,7 @@ window.METODISTLAR = [
 
   function myReportForm(root) {
     const t = today(); const date = S.ui.myDate && S.ui.myDate <= t ? S.ui.myDate : t;
-    const kind = deptOf(S.me); const izH = kind === "akademik" && cuAt(S.me.id, S.ui.myDate && S.ui.myDate <= today() ? S.ui.myDate : today())?.tpl === "ak_iz"; // akademik xodim — intizomiy bo'limga yordam const r = repOf(S.me, date); const eLeft = editLeft(r); const expired = eLeft !== null && eLeft <= 0; const locked = expired;
+    const kind = deptOf(S.me); const izH = kind === "akademik" && cuAt(S.me.id, S.ui.myDate && S.ui.myDate <= today() ? S.ui.myDate : today())?.tpl === "ak_iz"; /* akademik xodim — intizomiy bo'limga yordam */ const r = repOf(S.me, date); const eLeft = editLeft(r); const expired = eLeft !== null && eLeft <= 0; const locked = expired;
     const d0 = (r && r.data && r.data.kind === kind) ? JSON.parse(JSON.stringify(r.data)) : {};
     const bOnly = kind === "akademik" && boshlOnly(); const bOk = bOnly && bogOk();
     const scSubs = kind === "akademik" ? mySubs() : [];
