@@ -4226,14 +4226,14 @@ window.METODISTLAR = [
 
   function myReportForm(root) {
     const t = today(); const date = S.ui.myDate && S.ui.myDate <= t ? S.ui.myDate : t;
-    const kind = deptOf(S.me); const r = repOf(S.me, date); const eLeft = editLeft(r); const expired = eLeft !== null && eLeft <= 0; const locked = expired;
+    const kind = deptOf(S.me); const izH = kind === "akademik" && cuAt(S.me.id, S.ui.myDate && S.ui.myDate <= today() ? S.ui.myDate : today())?.tpl === "ak_iz"; // akademik xodim — intizomiy bo'limga yordam const r = repOf(S.me, date); const eLeft = editLeft(r); const expired = eLeft !== null && eLeft <= 0; const locked = expired;
     const d0 = (r && r.data && r.data.kind === kind) ? JSON.parse(JSON.stringify(r.data)) : {};
     const bOnly = kind === "akademik" && boshlOnly(); const bOk = bOnly && bogOk();
     const scSubs = kind === "akademik" ? mySubs() : [];
     const kidSubj = v => bOk && canonSubj(v) === BOG ? BOG : BOSHL;
     const blankRow = (o = {}) => { const x = { teacher: "", teacher_id: "", subject: "", filial: "", klass: "", soat: "", ib: "", ab: "", lead: "", lesson: "", date, ...o }; if (bOnly) x.subject = kidSubj(x.subject); else if (scSubs.length === 1) x.subject = scSubs[0]; return x; };
     const F = kind === "akademik"
-      ? { rows: (d0.rows && d0.rows.length ? d0.rows : [blankRow()]).map(x => blankRow(x)), note: d0.note || "" }
+      ? { rows: (d0.rows && d0.rows.length ? d0.rows : [blankRow()]).map(x => blankRow(x)), note: d0.note || "", issues: (d0.issues || []).map(x => blankHol(x)), filials: d0.filials || [], izOn: (d0.issues || []).length > 0 }
       : { issues: (d0.issues && d0.issues.length ? d0.issues : (r && isWritten(r) ? [] : [{}])).map(x => blankHol(x)), filials: d0.filials || [], topics: d0.topics && d0.topics.length ? d0.topics : [{ topic: "", posts: "" }], answered: d0.answered ?? "", mgmt: d0.mgmt || "", mgmt_note: d0.mgmt_note || "", note: d0.note || "",
           rows: (d0.rows || []).map(x => blankRow(x)), helpOn: (d0.rows || []).length > 0 };
     // Tavsiyalardan tanlangan bugungi ustozlar — hisobot qatorlariga tayyor holda
@@ -4250,10 +4250,11 @@ window.METODISTLAR = [
           F.rows = (dr.rows || []).map(x => blankRow(x)); if (dr.note !== undefined) F.note = dr.note;
           if (kind !== "akademik") { F.helpOn = F.rows.some(x => (x.teacher || "").trim());
             if (dr.v2) Object.assign(F, { filials: dr.filials || [], issues: (dr.issues || []).map(x => blankHol(x)), mgmt: dr.mgmt || "", mgmt_note: dr.mgmt_note || "" }); }
+          else if (izH && dr.v2) { Object.assign(F, { filials: dr.filials || [], issues: (dr.issues || []).map(x => blankHol(x)) }); F.izOn = F.issues.some(h => h.type || h.place || (h.note || "").trim()); }
           draftOn = true; } } catch (e) {}
     }
     const saveDraft = () => { clearTimeout(saveDraft._t);
-      saveDraft._t = setTimeout(() => { try { localStorage.setItem(DKEY, JSON.stringify({ rows: F.rows, note: F.note, ts: Date.now(), ...(kind !== "akademik" ? { v2: 1, filials: F.filials, issues: F.issues, mgmt: F.mgmt, mgmt_note: F.mgmt_note } : {}) })); } catch (e) {} }, 400); };
+      saveDraft._t = setTimeout(() => { try { localStorage.setItem(DKEY, JSON.stringify({ rows: F.rows, note: F.note, ts: Date.now(), ...(kind !== "akademik" ? { v2: 1, filials: F.filials, issues: F.issues, mgmt: F.mgmt, mgmt_note: F.mgmt_note } : izH ? { v2: 1, filials: F.filials, issues: F.issues } : {}) })); } catch (e) {} }, 400); };
     const head2 = `<div class="row" style="margin:4px 0 14px;gap:10px"><label class="small muted" style="margin:0">Sana:</label><input type="date" id="mr-d" value="${date}" max="${t}" style="width:auto">
       ${locked ? `${isGraded(r) ? gradePill(r.grade) + " " : ""}${pill("yangi", "Yuborilgan · " + tmOf(r.created_at || r.updated_at))} <span class="small muted">🔒 Yuborilganiga ${EDIT_H} soatdan oshdi — endi tahrirlab bo'lmaydi</span>`
         : isWritten(r) ? (isGraded(r) ? `${gradePill(r.grade)} ${pill("yangi", `Yuborilgan · ${tmOf(r.created_at || r.updated_at)}${eLeft !== null ? ` — yana ${fmtLeft(eLeft)} tahrirlash mumkin` : ""}`)}${r.rev_state === "kutilmoqda" ? ` ${pill("jarayonda", "✏️ Tahrir rahbarga yuborilgan")}` : ""}`
@@ -4336,6 +4337,12 @@ window.METODISTLAR = [
         body = `${offN}${kindBlock()}${grantBlock(new Set(F.rows.map(x => x.teacher_id).filter(Boolean)))}${date === t ? `<div id="rec-w"></div>` : ""}${draftOn ? `<div class="note" style="margin:0 0 12px">💾 Oldin yozib qo'ygan qoralamangiz tiklandi. <button type="button" class="btn sm ghost" id="mr-drx">Tozalash</button></div>` : ""}
           <div class="card"><div class="card-head"><h2>Akademik baholash</h2><span class="spacer"></span><span class="small muted">Har bir kuzatilgan dars — alohida qator. Intizomiy ball ${IB_MAX} gacha, akademik ball ${AB_MAX} gacha</span></div>
           ${rowsBlock()}</div>${longBlock()}${leadBlock()}
+${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16px"><div class="card-head"><h2>Intizomiy bo'limga yordam berdingizmi?</h2><span class="spacer"></span><span class="small muted">ixtiyoriy</span></div>
+            ${F.izOn ? `<p class="small muted" style="margin:0 0 10px">Darslarda yoki filialda aniqlagan intizomiy holatlarni intizomiy xodimlar kabi kiriting — Hamidulloh akaning statistikasiga va KPI'ingizdagi «Intizomiy yordam» mezonlariga tushadi.</p>
+              <div class="chips" style="margin-bottom:10px">${FILIALLAR.map(f => `<button type="button" class="chip-btn ${F.filials.includes(f) ? "on" : ""}" data-fil="${esc(f)}">${esc(f)}</button>`).join("")}</div>
+              <div class="small" style="margin:0 0 8px"><b id="mr-tot">${(() => { const v = F.issues.filter(h => h.type); return `${v.length} ta holat`; })()}</b></div>
+              ${holEditor(F.issues, "m", F.filials, date)}`
+              : `<p class="small muted" style="margin:0 0 10px">Intizomiy holat (kechikish, tartib buzilishi, texnik muammo va h.k.) aniqlagan bo'lsangiz, bosing va yozing.</p><button type="button" class="btn" id="mr-izh">+ Intizomiy bo'limga yordam berdim</button>`}</div>` : ""}
           <div class="card" style="margin-top:16px"><div class="card-head"><h2>Kunlik ishlar bo'yicha izoh</h2><span class="spacer"></span><span class="small muted">ixtiyoriy</span></div>
             <textarea id="mr-note" rows="4" placeholder="Bugun yana nimalar qildingiz, qanday muammolar bo'ldi…">${esc(F.note)}</textarea></div>`;
       } else {
@@ -4410,6 +4417,8 @@ window.METODISTLAR = [
         if (empty >= 0) F.rows[empty] = row; else F.rows.push(row); saveDraft(); draw(); toast(`${tt.full_name} qo'shildi`); });
       $$("[data-lds]", root).forEach(b => b.onclick = async () => { const id = b.dataset.lds; const v = $(`[data-ld="${id}"]`, root).value.trim().toUpperCase().replace(/\s+/g, "");
         b.disabled = true; try { await act(() => db.setTeacherLead(id, v), "Saqlandi"); const tt = teacherById(id); if (tt) tt.lead_class = v; S.ui.ldOpen = true; draw(); } catch (e) { b.disabled = false; } });
+      if (izH && F.izOn) bindHol(root, F.issues, "m", draw, saveDraft);
+      { const izb = $("#mr-izh", root); if (izb) izb.onclick = () => { F.izOn = true; if (!F.issues.length) F.issues.push(blankHol({ filial: F.filials[0] || "" })); draw(); }; }
       if (kind !== "akademik") { bindHol(root, F.issues, "m", draw, saveDraft);
         const mnI = $("#mr-mn", root); if (mnI) mnI.addEventListener("input", saveDraft); }
       $$("[data-fil]", root).forEach(b => b.onclick = () => { const f = b.dataset.fil; setTimeout(saveDraft, 0); F.filials = F.filials.includes(f) ? F.filials.filter(x => x !== f) : [...F.filials, f]; draw(); });
@@ -4465,9 +4474,11 @@ window.METODISTLAR = [
       let data;
       if (kind === "akademik") {
         const rows = collectRows(); if (!rows) return;
-        if (!rows.length && !F.note.trim()) return fail("Kamida bitta baholangan darsni kiriting yoki izoh yozing");
+        const izs = izH && F.izOn ? holCollect(F.issues, fail, "m") : []; if (!izs) return;
+        if (!rows.length && !F.note.trim() && !izs.length) return fail("Kamida bitta baholangan darsni kiriting yoki izoh yozing");
         { const cl = obsDayClash(rows, date); if (cl) return fail(cl); }
         data = { kind, rows, note: F.note.trim() };
+        if (izs.length) { const fl = [...new Set([...(F.filials || []), ...izs.map(h => h.filial)])]; Object.assign(data, { v: 2, issues: izs, filials: fl, iz_help: true }); }
       } else {
         if (!F.filials.length) return fail("Qaysi filialni kuzatganingizni tanlang");
         const issues = holCollect(F.issues, fail, "m"); if (!issues) return;
@@ -6485,7 +6496,7 @@ window.METODISTLAR = [
   const avg01 = a => { const v = a.filter(x => x !== null && x !== undefined); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
   const pctTxt = v => v === null ? "—" : Math.round(v * 100) + "%";
   function autoWin(p, it, from, to, reps) {
-    if (KPI_CUSTOM[p.id] && from < KPI_CUSTOM[p.id].from) { from = KPI_CUSTOM[p.id].from; if (from > to) return null; }
+    if (cuStart(p.id) && from < cuStart(p.id)) { from = cuStart(p.id); if (from > to) return null; }
     const t = today(), upto = to < t ? to : t, k = it.auto;
     if (k === "topsh") {
       const mine = (S.tasks || []).filter(x => x.assigned_to === p.id && x.created_by !== p.id);
@@ -6541,7 +6552,7 @@ window.METODISTLAR = [
         let pts = 0, ok = 0, pend = 0;
         issues.forEach(({ h, i, d }) => { if (h.sev === "jiddiy") { const v = irv.find(x => x.author_id === p.id && String(x.report_date).slice(0, 10) === d && +x.idx === i);
             if (v && v.verdict === "tasdiq") { pts += 4; ok++; } else { pts += 2; if (!v) pend++; } } else pts += h.sev === "orta" ? 2 : 1; });
-        return { v: rnd(Math.min(1, pts / (SONI_PER_DAY * wd)) * it.max), why: `${issues.length} holat · ${pts} ball (${wd} ish kuni × ${SONI_PER_DAY} = to'liq) · tasdiqlangan jiddiy: ${ok}${pend ? ` · tasdiq kutilmoqda: ${pend}` : ""}` };
+        return { v: rnd(Math.min(1, pts / ((it.perDay || SONI_PER_DAY) * wd)) * it.max), why: `${issues.length} holat · ${pts} ball (${wd} ish kuni × ${it.perDay || SONI_PER_DAY} = to'liq) · tasdiqlangan jiddiy: ${ok}${pend ? ` · tasdiq kutilmoqda: ${pend}` : ""}` };
       }
       if (!issues.length) return null;
       const full = issues.filter(({ h }) => h.type && (h.type !== "Boshqa" || (h.other || "").trim()) && h.place && h.who && h.sev && h.res && (h.note || "").trim().length >= 10).length;
@@ -6552,7 +6563,7 @@ window.METODISTLAR = [
   // Tushuntirish (KPI jadvalida katak ustiga sichqoncha olib borilganda)
   function autoWhy(p, it, lvl, d, reps) {
     let [f, to] = lvl === "kun" ? [d, d] : lvl === "hafta" ? [d, addD(d, 6)] : [d, addD(d, 13)];
-    if (KPI_CUSTOM[p.id] && f < KPI_CUSTOM[p.id].from) f = KPI_CUSTOM[p.id].from;
+    if (cuStart(p.id) && f < cuStart(p.id)) f = cuStart(p.id);
     if (it.auto === "itreja") { const w = itPlanAt(p, it, to); return w ? w.why : "Ma'lumot yo'q"; }
     if (AUTO_WIN.has(it.auto)) { const r = autoWin(p, it, f, to, reps); return r ? r.why : "Ma'lumot yo'q"; }
     if (it.auto === "keldi") { let c = 0, n = 0, a = 0; for (let x = f; x <= to; x = addD(x, 1)) { if (!isWorkdayOn(p, x) || x < KPI_ANCHOR || x > today()) continue; const k = keldiDay(p, x, reps); k ? c++ : k === 0 ? a++ : n++; }
@@ -8032,8 +8043,19 @@ window.METODISTLAR = [
 
   // ---- KPI va reyting
   // Shaxsiy KPI: ayrim xodimlar uchun alohida mezonlar (from — shu sanadan; bosqich/hafta shu sanani o'z ichiga olsa ham amal qiladi)
-  const KPI_CUSTOM = { "dad7201e-14b6-492a-9f45-768d9273d748": { tpl: "intiz_it", from: "2026-12-11" } };
+  const KPI_CUSTOM = { "dad7201e-14b6-492a-9f45-768d9273d748": [{ tpl: "intiz_it", from: "2026-12-11" }, { tpl: "ak_iz", from: "2026-12-15" }] };
+  const cuStart = id => (KPI_CUSTOM[id] || [])[0]?.from || null;
+  const cuAt = (id, end) => { let c = null; (KPI_CUSTOM[id] || []).forEach(x => { if (x.from <= end) c = x; }); return c; };
   const KPI_TPL = {
+    ak_iz: { title: "Akademik (Informatika) + intizomiy yordam (shaxsiy KPI)", items: [
+      { k: "itreja", l: "Informatika: oylik kuzatuv rejasini bajarish", s: "IT reja", max: 25, auto: "itreja", d: "Avtomatik: Informatika oylik rejasi (har ustoz 3 marta) bajarilishi — bugungacha kutilgan sur'atga nisbatan. Rahbar o'zgartira oladi" },
+      { k: "baholash", l: "Darslarni xolis va aniq baholash", s: "Baholash", max: 15, per: "hafta", d: "Rubrikaga mos ball, dalilli izoh — CEO haftada bir marta qo'yadi" },
+      { k: "hisobot", l: "Hisobot va hujjatlashtirish", s: "Hisobot", max: 10, auto: "vaqt", d: "Avtomatik: kunlik hisobot ish tugaganidan keyin 30 daqiqagacha — to'liq, shu kuni kechroq — 75%, ertasi kuni — 50%, yuborilmasa — 0. Rahbar o'zgartira oladi" },
+      { k: "davomat", l: "Davomat — ishga o'z vaqtida kelish", s: "Davomat", max: 10, auto: "davomat", d: "Har kuni CEO kelgan vaqtini yozadi: 10 daqiqagacha kechikish kechiriladi; 1 soatgacha har 10 daqiqaga −1; 1 soatdan ko'p — −7; kelmasa — 0. «Sababli» kun hisobga olinmaydi" },
+      { k: "etika", l: "Korporativ intizom va kasbiy etika", s: "Etika", max: 10, auto: "topsh", d: "Avtomatik: topshiriqlarni muddatida bajarish, tez ochish va «jarayonda»ga o'tkazish, ish kunlari portalda faollik. Rahbar o'zgartira oladi" },
+      { k: "tashabbus", l: "Asosli tashabbus va yaxshilashga hissa", s: "Tashab.", max: 5, per: "hafta", hint: "taklif", d: "Amalda foydali taklif yoki sifatni yaxshilashga hujjatli hissa — CEO haftada bir marta" },
+      { k: "soni", l: "Intizomiy yordam: aniqlangan holatlar soni", s: "Iz. soni", max: 15, auto: "soni", perDay: 2, hint: "posts", d: "Avtomatik: hisobotdagi «Intizomiy bo'limga yordam» holatlari — yengil 1, o'rta 2, tasdiqlangan jiddiy 4 ball; ish kuniga 2 ball — to'liq. Rahbar o'zgartira oladi" },
+      { k: "sifat", l: "Intizomiy yordam: holatlar sifati", s: "Iz. sifat", max: 10, auto: "sifat", d: "Avtomatik: to'liq yozilgan holatlar ulushi (turi, joyi, kim bilan bog'liq, og'irligi, natijasi va aniq izoh). Holat yozilmagan davrda hisobga olinmaydi" }] },
     intiz_it: { title: "Intizomiy nazorat + Informatika (shaxsiy KPI)", items: [
       { k: "soni", l: "Topilgan muammolar soni", s: "Soni", max: 20, hint: "posts", auto: "soni", d: "Avtomatik: holatlar soni va og'irligi — yengil 1, o'rta 2, bo'lim rahbari tasdiqlagan jiddiy 4 ball; ish kuniga 6 ball — to'liq. Rahbar o'zgartira oladi" },
       { k: "sifat", l: "Topilgan muammolar sifati", s: "Sifat", max: 20, auto: "sifat", d: "Avtomatik: to'liq yozilgan holatlar ulushi (turi, joyi, kim bilan bog'liq, og'irligi, natijasi va aniq izoh). Rahbar o'zgartira oladi" },
@@ -8107,8 +8129,8 @@ window.METODISTLAR = [
   // d — sana (2-bosqichdan oldin akademikda eski mezonlar), lvl === "kun" — faqat kunlik mezonlar (haftaliklar CEO tomonidan haftada bir marta)
   const AK_V2 = "2026-11-09";
   const itemsFor = (p, d, lvl) => { if (!p || p.role === "ceo" || isPersonal(p)) return []; if (byFounder(p)) return [SIMPLE];
-    const cu = KPI_CUSTOM[p.id]; if (cu && d) { const end = lvl === "kun" ? d : lvl === "hafta" ? addD(d, 6) : addD(d, 13);
-      if (end >= cu.from) { const its = KPI_TPL[cu.tpl].items; return lvl === "kun" ? its.filter(it => it.per !== "hafta") : its; } }
+    if (d && KPI_CUSTOM[p.id]) { const cu = cuAt(p.id, lvl === "kun" ? d : lvl === "hafta" ? addD(d, 6) : addD(d, 13));
+      if (cu) { const its = KPI_TPL[cu.tpl].items; return lvl === "kun" ? its.filter(it => it.per !== "hafta") : its; } }
     const tk = DEPTS[deptOf(p)].tpl; const its = (tk === "akademik" && d && d < AK_V2 ? KPI_TPL.akademik_v1 : KPI_TPL[tk]).items;
     return lvl === "kun" ? its.filter(it => it.per !== "hafta") : its; };
   const KPI_ANCHOR = "2026-10-26"; // 1-bosqich: 26-oktyabr – 8-noyabr, keyin har 14 kun
@@ -8167,7 +8189,7 @@ window.METODISTLAR = [
   // Kunlik: CEO qo'ygani; bo'lmasa "Reja" — shu kungi hisobot bahosidan
   function dayAuto(p, it, d, reps) {
     if (it.per === "hafta") return null;
-    if (KPI_CUSTOM[p.id] && d < KPI_CUSTOM[p.id].from) return null; // shaxsiy KPI — boshlanish sanasigacha hisoblanmaydi
+    if (cuStart(p.id) && d < cuStart(p.id)) return null; // shaxsiy KPI — boshlanish sanasigacha hisoblanmaydi
     if (it.auto === "itreja") { const w = itPlanAt(p, it, d); return w ? w.v : null; }
     if (it.auto === "davomat") { const a = attDay(p, d); return a ? (a.excused ? null : rnd(Math.max(0, it.max - a.ded))) : null; }
     if (it.auto === "vaqt") { const x = vaqtDay(p, d, reps); return x === null ? null : rnd(x * it.max); }
@@ -8423,7 +8445,7 @@ window.METODISTLAR = [
     const appPend = apps.filter(a => a.status === "kutilmoqda" && canRate(person(a.user_id) || {}));
     // Turli mezonli xodimlar (masalan, shaxsiy KPI) — alohida jadvalda
     const groups = []; rows.forEach(x => { const sig = x.cells.map(c => c.it.k).join("|"); let g = groups.find(z => z.sig === sig);
-      if (!g) { const cu = KPI_CUSTOM[x.p.id]; g = { sig, items: x.cells.map(c => c.it), rows: [], title: cu && sig === KPI_TPL[cu.tpl].items.map(it => it.k).join("|") ? KPI_TPL[cu.tpl].title : (DEPTS[deptOf(x.p)]?.l || "") }; groups.push(g); }
+      if (!g) { const ct = (KPI_CUSTOM[x.p.id] || []).map(c => KPI_TPL[c.tpl]).find(T => T.items.map(it => it.k).join("|") === sig); g = { sig, items: x.cells.map(c => c.it), rows: [], title: ct ? ct.title : (DEPTS[deptOf(x.p)]?.l || "") }; groups.push(g); }
       g.rows.push(x); });
     const tblHtml = (items, rows) => `<table class="kpi-table"><thead><tr><th>Xodim</th>
           ${items.map(it => `<th title="${esc(it.l + " — " + it.d)}">${esc(it.s)}<div class="kpi-max">${it.max}${it.auto ? " · avto" : ""}</div></th>`).join("")}
