@@ -5288,11 +5288,14 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
   const isGranted = id => !!id && grantedIds().has(id);
   // Tavsiyalar doirasi: faqat o'z fan(lar)i + yordam so'rovi bilan ochilganlar.
   // Fani belgilanmagan xodimga boshlang'ich va bog'cha ustozlari tavsiya qilinmaydi (ularni Munisa, Dilshoda, Gulbahor opa ko'radi)
+  // Tavsiyada faqat asosiy fan(lar)i chiqadigan xodimlar (Sug'diyona opa — Rus tili)
+  const recMainOnly = p => !!p && p.role === "xodim" && /su.?g.?diyona/i.test(p.full_name || "") && mainOf(p).length > 0;
   function recFits(t) {
     if (!t || tPool(t)) return false;
     if (isGranted(t.id)) return true;
     const c = canonSubj(t.subject);
     if (canMetAdmin()) return true;
+    if (recMainOnly(S.me)) return mainOf(S.me).includes(c);
     if (boshlOnly()) return c === BOSHL || (bogOk() && c === BOG);
     const subs = mySubs();
     if (subs.length) return subs.includes(c);
@@ -5451,7 +5454,7 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
     const first = recDirected(day).filter(id => !blocked.has(id));
     if (!akad) return first;
     const P = planCalc(mStart(day), { bog: "all" });
-    const scope = P.rows.filter(r => tLive(r.t, day) && (izp ? canonSubj(r.t.subject) !== BOG && (!(izp.fils || []).length || izp.fils.includes(r.t.filial)) : recFits(r.t)));
+    const scope = P.rows.filter(r => tLive(r.t, day) && (!recMainOnly(S.me) || mainOf(S.me).includes(canonSubj(r.t.subject))) && (izp ? canonSubj(r.t.subject) !== BOG && (!(izp.fils || []).length || izp.fils.includes(r.t.filial)) : recFits(r.t)));
     const key = r => canonSubj(r.t.subject) + "|" + (r.t.filial || "—");
     const w = {}; scope.forEach(r => { w[key(r)] = (w[key(r)] || 0) + 1; });
     const cand = scope.filter(r => !blocked.has(r.t.id) && !first.includes(r.t.id)).map(r => { const L = recLast(r, day); return { r, L, need: r.plan - L.n }; })
