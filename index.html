@@ -4284,7 +4284,7 @@ window.METODISTLAR = [
           <div class="field"><label>Filial *</label><select data-r="${i}" data-f="filial">${filOpts(x.filial)}</select></div>
           <div class="field"><label>Sinf *</label><input data-r="${i}" data-f="klass" value="${esc(x.klass || "")}" list="mr-kl-${i}" placeholder="5-A">
             <datalist id="mr-kl-${i}">${((tt && tt.classes) || []).map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
-          <div class="field"><label>Nechanchi soat${subj === BOG ? "" : " *"}</label><select data-r="${i}" data-f="soat"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${String(x.soat) === String(n) ? "selected" : ""}>${n}-soat</option>`).join("")}</select></div>
+          <div class="field"><label>Nechanchi soat${subj === BOG ? "" : " *"}</label><select data-r="${i}" data-f="soat"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}" ${String(x.soat) === String(n) ? "selected" : ""}>${n}-soat</option>`).join("")}</select></div>
           <div class="field"><label>Intizomiy <span class="muted">/${IB_MAX}</span></label>${subj === BOG ? `<input class="num" disabled placeholder="—" title="Bog'chada intizomiy ball qo'yilmaydi"><span class="ar-na">bog'chada qo'yilmaydi</span>` : `<input data-r="${i}" data-f="ib" type="number" step="0.5" min="0" max="${IB_MAX}" value="${esc(x.ib ?? "")}" class="num"><span class="ku-b" data-ku="${i}" ${isKun(x) ? "" : "hidden"} title="Intizomiydan ${IB_MAX} ball — shu dars kunining «Kun o'qituvchisi»">🏅 Kun o'qituvchisi</span>`}</div>
           <div class="field"><label>Akademik <span class="muted">/${abMax(subj)}</span></label>${akad || !subj ? `<input data-r="${i}" data-f="ab" type="number" step="0.5" min="0" max="${abMax(subj)}" value="${esc(x.ab ?? "")}" class="num">` : `<input class="num" disabled placeholder="—" title="Bu fanda akademik ball qo'yilmaydi"><span class="ar-na">bu fanda qo'yilmaydi</span>`}</div>
           <div class="field"><label>Sana</label><input data-r="${i}" data-f="date" type="date" value="${esc(x.date || date)}" max="${t}"></div>
@@ -4400,7 +4400,7 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
       $$("[data-ls]", root).forEach(b => b.onclick = () => { const x = F.rows[+b.dataset.ls]; x.lesson = x.lesson === b.dataset.v ? "" : b.dataset.v; saveDraft(); draw(); });
       $$("[data-pok]", root).forEach(b => b.onclick = () => { const x = F.rows[+b.dataset.pok]; x.prev_ok = x.prev_ok === b.dataset.v ? "" : b.dataset.v; saveDraft(); draw(); });
       $$("[data-rdup]", root).forEach(b => b.onclick = () => { const i = +b.dataset.rdup; const x = F.rows[i];
-        F.rows.splice(i + 1, 0, blankRow({ teacher: x.teacher, teacher_id: x.teacher_id, subject: x.subject, filial: x.filial, soat: x.soat && +x.soat < 8 ? String(+x.soat + 1) : "", date: x.date || date }));
+        F.rows.splice(i + 1, 0, blankRow({ teacher: x.teacher, teacher_id: x.teacher_id, subject: x.subject, filial: x.filial, soat: x.soat && +x.soat < 9 ? String(+x.soat + 1) : "", date: x.date || date }));
         saveDraft(); draw(); const k = $(`[data-r="${i + 1}"][data-f=klass]`, root); k && k.focus(); });
       $$("[data-rdel]", root).forEach(b => b.onclick = () => { F.rows.splice(+b.dataset.rdel, 1); if (kind !== "akademik" && !F.rows.length) F.helpOn = false; saveDraft(); draw(); });
       $$("[data-kind]", root).forEach(b => b.onclick = async () => { b.disabled = true;
@@ -8734,7 +8734,7 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
             <div class="field"><label>Fan *</label><select data-rm="${i}" data-f="subject">${subjOptions(x.subject)}</select></div>
             <div class="field"><label>Filial *</label><select data-rm="${i}" data-f="filial">${fo(x.filial)}</select></div>
             <div class="field"><label>Sinf</label><input data-rm="${i}" data-f="klass" value="${esc(x.klass)}" placeholder="5-A"></div>
-            <div class="field"><label>Nechanchi soat</label><select data-rm="${i}" data-f="soat"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${String(x.soat) === String(n) ? "selected" : ""}>${n}-soat</option>`).join("")}</select></div>
+            <div class="field"><label>Nechanchi soat</label><select data-rm="${i}" data-f="soat"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}" ${String(x.soat) === String(n) ? "selected" : ""}>${n}-soat</option>`).join("")}</select></div>
             <div class="field"><label>Intizomiy <span class="muted">/${IB_MAX}</span></label>${subj === BOG ? `<input class="num" disabled placeholder="—">` : `<input data-rm="${i}" data-f="ib" type="number" step="0.5" min="0" max="${IB_MAX}" value="${esc(x.ib)}" class="num">`}</div>
             <div class="field"><label>Akademik <span class="muted">/${abMax(subj)}</span></label>${akad || !subj ? `<input data-rm="${i}" data-f="ab" type="number" step="0.5" min="0" max="${abMax(subj)}" value="${esc(x.ab)}" class="num">` : `<input class="num" disabled placeholder="—"><span class="ar-na">bu fanda qo'yilmaydi</span>`}</div>
           </div>
