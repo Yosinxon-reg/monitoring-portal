@@ -2562,6 +2562,7 @@ window.LESSONS = [
       async listPostEvents(id) { return chk(await sb.from("post_events").select("*").eq("post_id", id).order("at")); },
       async postSeen(pid) { chk(await sb.rpc("post_seen", { pid })); return true; },
       async ceoMetrics(ms, d1) { return chk(await sb.rpc("ceo_metrics", { ms, d1: d1 || null })) || {}; },
+      async ceoMissing() { const r = await sb.rpc("ceo_missing"); return r.error ? null : r.data; },
       async uploadImage(blob) {
         const path = `${meCache.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
         const up = await sb.storage.from("rasmlar").upload(path, blob, { contentType: "image/jpeg", upsert: false });
@@ -2877,6 +2878,15 @@ window.METODISTLAR = [
     if (S.me.role === "ceo" && toGrade().length) {
       out.push(`<div class="due-banner due">📝 <span><b>${toGrade().length} ta</b> xodim hisobot yubordi — izoh qoldirib baholang.</span><a class="btn sm" href="#/hisobotlar">Baholash</a></div>`);
     }
+    // 1d) Rahbar: kiritilmagan davomat va KPI ballari (24 soatdan keyin har kun ball kamayadi)
+    if (S.me.role === "ceo" && S.ceoMiss && S.ceoMiss.n > 0) {
+      const M = S.ceoMiss, KL = { baholash: "baholash", tahlil: "tahlil", tashabbus: "tashabbus", etika: "etika", kreativ: "kreativ" };
+      const att = M.att || [], wk = M.wk || [];
+      const parts = [att.length ? `davomat: <b>${att.length}</b> ta (${[...new Set(att.map(x => fmtDate(String(x.d).slice(0, 10))))].slice(0, 4).join(", ")}${new Set(att.map(x => x.d)).size > 4 ? "…" : ""})` : "",
+        wk.length ? `${M.dept === "akademik" ? "haftalik" : "bosqich"} ballari: <b>${wk.length}</b> ta (${[...new Set(wk.map(x => KL[x.k] || x.k))].join(", ")})` : ""].filter(Boolean).join(" · ");
+      out.push(`<div class="due-banner late">⚠️ <span><b>Kiritilmagan ballar bor</b> — ${parts}. Muddatdan keyin 24 soat o'tgach, har kechikkan kun uchun reytingingizdagi «Ballarni o'z vaqtida kiritish» bali kamayadi.</span><a class="btn sm primary" href="#/kpi">Kiritish</a></div>`);
+      notifyOnce("ceomiss_" + today(), "Kiritilmagan ballar", `${att.length + wk.length} ta davomat/ball hali kiritilmagan`);
+    }
     // 2) Rahbar: jamoa hisobotlarini yozish vaqti (ish tugashidan 1 soat oldin)
     if (["ceo", "asoschi"].includes(S.me.role) && S.me.work_hours) {
       const st = dueState(S.me);
@@ -3120,6 +3130,7 @@ window.METODISTLAR = [
       if (db.listLeaves) { try { S.leaves = await db.listLeaves(addD(today(), -62), addD(today(), 120)); } catch (e) { S.leaves = S.leaves || []; } }
       if (db.listDam) { try { const dk = await db.listDam(); S.dam = new Set(dk.map(r => String(r.day).slice(0, 10))); S.damFull = new Set(dk.filter(r => !r.faqat_stat).map(r => String(r.day).slice(0, 10))); } catch (e) { S.dam = S.dam || new Set(); S.damFull = S.damFull || new Set(); } }
       if (db.listBonus) { try { S.kbonus = (await db.listBonus()).map(r => ({ ...r, day: String(r.day).slice(0, 10) })); } catch (e) { S.kbonus = S.kbonus || []; } }
+      if (db.ceoMissing && S.me && S.me.role === "ceo") { try { S.ceoMiss = await db.ceoMissing(); } catch (e) { S.ceoMiss = null; } }
       if (db.listMetRules) { try { S.mrules = await db.listMetRules(); } catch (e) { S.mrules = S.mrules || []; } }
       if (db.listMetBookings) { try { await metReload(); } catch (e) { S.mpcs = S.mpcs || []; S.mbook = S.mbook || []; } }
       if ((S.me.role === "asoschi" || isPersonal(S.me)) && db.listSelfLogs) { try { S.slogs = await db.listSelfLogs(addD(today(), -7), today()); } catch (e) { S.slogs = []; } }
@@ -6145,7 +6156,8 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
     const ak = c && deptOf(c) === "akademik";
     return (v4 ? CR4 : CR3)[ak ? "akademik" : "intizomiy"].map(([k, max]) => {
       if (k === "hafta") return { ...CR_H, max };
-      const b = k === "javob" ? CR_J : k === "kirit" ? { ...CR_K, d: ak ? "Har ish kuni xodimlar davomati (o'sha kuni 22:00 gacha) va haftalik baholash/tahlil/tashabbus ballari (shanba 22:00 gacha)" : "2 haftalik bosqich ballari — etika va kreativ (bosqichning 2-shanbasi 22:00 gacha)" }
+      const b = k === "javob" ? CR_J : k === "kirit" ? (v4 ? { k: "kirit", l: "Ballarni o'z vaqtida kiritish (24 soat ichida)", d: (ak ? "Har ish kuni xodimlar davomati va haftalik baholash/tahlil/tashabbus ballari" : "2 haftalik bosqich ballari — etika va kreativ") + ": muddatdan (o'sha kuni / shanba 22:00) keyin 24 soat ichida kiritilsa — to'liq ball; keyin har kechikkan kun uchun kamayadi: 2-kun 75%, 3-kun 50%, 4-kun 25%, undan keyin yoki kiritilmasa — 0. Kiritilmagan ballar bosh sahifada ogohlantirish bo'lib chiqadi" }
+          : { ...CR_K, d: ak ? "Har ish kuni xodimlar davomati (o'sha kuni 22:00 gacha) va haftalik baholash/tahlil/tashabbus ballari (shanba 22:00 gacha)" : "2 haftalik bosqich ballari — etika va kreativ (bosqichning 2-shanbasi 22:00 gacha)" })
         : k === "kuzat" ? CR_O : k === "masala" ? CR_ITEMS2.find(x => x.k === "masala") : CR_BASE(k);
       return { ...b, max }; });
   };
@@ -6212,7 +6224,7 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
       const jn = MT.rq[0] + MT.ap[0] + MT.hp[0], jo = MT.rq[1] + MT.ap[1] + MT.hp[1];
       R.javob = jn ? { r: jo / jn, why: [pr(MT.rq, "ustoz so'rovi"), pr(MT.ap, "e'tiroz"), pr(MT.hp, "yordam so'rovi")].filter(Boolean).join(" · ") + " vaqtida" } : { r: null, why: "shu oyda so'rov yo'q" };
       const kn = MT.at[0] + MT.wk[0], ko = MT.at[1] + MT.wk[1];
-      R.kirit = kn ? { r: ko / kn, why: [MT.at[0] ? `davomat ${MT.at[1]}/${MT.at[0]}` : "", MT.wk[0] ? `${deptOf(c) === "akademik" ? "haftalik" : "bosqich"} ballari ${MT.wk[1]}/${MT.wk[0]}` : ""].filter(Boolean).join(" · ") + " 22:00 gacha" } : { r: null, why: "muddati kelgan ball yo'q" };
+      R.kirit = kn ? { r: ko / kn, why: [MT.at[0] ? `davomat ${MT.at[1]}/${MT.at[0]}` : "", MT.wk[0] ? `${deptOf(c) === "akademik" ? "haftalik" : "bosqich"} ballari ${MT.wk[1]}/${MT.wk[0]}` : ""].filter(Boolean).join(" · ") + (ms >= CR4_FROM ? " (24 soat ichida — to'liq, kechikkan kun uchun kamayadi)" : " 22:00 gacha") } : { r: null, why: "muddati kelgan ball yo'q" };
       const W = (MT.obs || []), Wd = W.filter(w => w.done);
       bonus = W.reduce((a, w) => a + Math.max(0, w.cnt - 10), 0);
       const cur = W.find(w => !w.done);
@@ -6225,7 +6237,7 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
     // 72: haftalik topshiriqlar
     { const W = wtRate(c.id, from, me); R.hafta = { r: W.r, why: W.why }; }
     // Ernazar aka: dekabrdan topshiriqlar (oddiy va haftalik) KPI'dan olib tashlangan — reytingga ta'sir qilmaydi
-    if (c.id === "66b637bd-1a19-4e70-97df-783b0c751eed" && ms >= "2026-12-01") R.topshiriq = R.hafta = { r: null, why: "dekabrdan KPI'dan olib tashlangan — reytingga ta'sir qilmaydi" };
+    if (c.id === "66b637bd-1a19-4e70-97df-783b0c751eed" && ms >= "2026-12-01") R.topshiriq = R.hafta = R.masala = { r: null, why: "dekabrdan KPI'dan olib tashlangan — reytingga ta'sir qilmaydi" };
     const items = (v3 ? crItems(CR3_FROM, c, ms >= CR4_FROM) : crItems(ms < CR3_FROM ? ms : "2026-11-01", c)).map(it => { const x = R[it.k]; return { it, r: x.r, why: x.why, v: x.r === null ? null : rnd(Math.max(0, Math.min(1, x.r)) * it.max) }; });
     const av = items.filter(x => x.v !== null), sum = rnd(av.reduce((a, x) => a + x.v, 0)), maxA = av.reduce((a, x) => a + x.it.max, 0);
     const final = maxA ? rnd(sum / maxA * 100) : null;
