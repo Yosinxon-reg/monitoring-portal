@@ -6224,6 +6224,8 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
     R.asoschi = rr && rr.score !== null && rr.score !== undefined ? { r: +rr.score / 15, why: rr.note || "" } : { r: null, why: "hali qo'yilmagan" };
     // 72: haftalik topshiriqlar
     { const W = wtRate(c.id, from, me); R.hafta = { r: W.r, why: W.why }; }
+    // Ernazar aka: dekabrdan topshiriqlar (oddiy va haftalik) KPI'dan olib tashlangan — reytingga ta'sir qilmaydi
+    if (c.id === "66b637bd-1a19-4e70-97df-783b0c751eed" && ms >= "2026-12-01") R.topshiriq = R.hafta = { r: null, why: "dekabrdan KPI'dan olib tashlangan — reytingga ta'sir qilmaydi" };
     const items = (v3 ? crItems(CR3_FROM, c, ms >= CR4_FROM) : crItems(ms < CR3_FROM ? ms : "2026-11-01", c)).map(it => { const x = R[it.k]; return { it, r: x.r, why: x.why, v: x.r === null ? null : rnd(Math.max(0, Math.min(1, x.r)) * it.max) }; });
     const av = items.filter(x => x.v !== null), sum = rnd(av.reduce((a, x) => a + x.v, 0)), maxA = av.reduce((a, x) => a + x.it.max, 0);
     const final = maxA ? rnd(sum / maxA * 100) : null;
