@@ -2784,7 +2784,11 @@ window.METODISTLAR = [
   // Asoschi o'zi yozadiganlar: CEOlar va shaxsiy bo'lim; CEO — o'z jamoasi
   // 16-noyabrdan bo'lim rahbarlari KPI'si to'liq avtomatik — Monitoring bo'limi rahbari ularni kunlik baholamaydi (faqat shaxsiy bo'lim)
   const CEO_AUTO = "2026-11-16";
-  const writeFor = (d = today()) => S.me.role === "asoschi" ? S.profiles.filter(p => p.active && ((p.role === "ceo" && d < CEO_AUTO) || (p.role === "xodim" && !p.ceo_id))) : [];
+  // 18-dekabr: faqat «Amaliyot fanlari» bilan ishlaydigan xodimlar (Madina) — hisobot, KPI va boshqa bo'limlarda qatnashmaydi
+  const AMAL_ONLY = new Set(["1455ab9e-5c24-461d-b66c-630a46ed3269"]);
+  const amalOnly = p => !!p && AMAL_ONLY.has(p.id);
+  const AMAL_ONLY_ROUTES = ["amaliyot", "profil", "portal-haqida", "organish"];
+  const writeFor = (d = today()) => S.me.role === "asoschi" ? S.profiles.filter(p => p.active && !amalOnly(p) && ((p.role === "ceo" && d < CEO_AUTO) || (p.role === "xodim" && !p.ceo_id))) : [];
   // Hisobotni o'zi yozadigan xodimlar (Akademik va Intizomiy bo'lim xodimlari)
   const isSelfReporter = p => !!p && p.role === "xodim" && !!p.ceo_id && ["akademik", "intizomiy"].includes(deptOf(p));
   const repOf = (p, d) => S.reports.find(x => x.author_id === p.id && x.report_date === d);
@@ -3148,6 +3152,7 @@ window.METODISTLAR = [
 
   // ---------------------------------------------------------- router
   function navItems() {
+    if (amalOnly(S.me)) return [{ id: "ustozlar", href: "amaliyot", label: "Amaliyot fanlari", icon: "users", sec: "Asosiy" }, { id: "shaxsiy", href: "profil", label: "Profil va yordam", icon: "about", sec: "Ma'lumot" }];
     const r = S.me.role;
     const staff = ["asoschi", "ceo", "xodim"].includes(r);
     const toReview = isManager() && ["due", "late"].includes(dueState(S.me)) ? writeFor().filter(p => isWorkday(p) && !hasReportToday(p)).length : 0;
@@ -3200,7 +3205,7 @@ window.METODISTLAR = [
   }
   const GROUPS = {
     "hisob-reyting": { tabs: grpTabs },
-    ustozlar: { tabs: () => { if (!S.me || !isStaff()) return []; const o = [{ id: "yordam", label: "Ustozlarim" }];
+    ustozlar: { tabs: () => { if (!S.me || !isStaff()) return []; if (amalOnly(S.me)) return [{ id: "amaliyot", label: "Amaliyot fanlari" }]; const o = [{ id: "yordam", label: "Ustozlarim" }];
       if (canPlan()) o.push({ id: "oylik-reja", label: "Oylik reja" }); if (canMetAdmin()) o.push({ id: "oqituvchilar", label: "Barcha ustozlar va reyting" });
       if (canSeeBog()) o.push({ id: "bogcha", label: "Bog'chalar" }); if (amalSee()) o.push({ id: "amaliyot", label: "Amaliyot fanlari" }); if (S.me.role === "asoschi" || canMetAdmin()) o.push({ id: "hr-royxat", label: "HR ro'yxati" }); return o; } },
     tahlil: { tabs: () => { if (!S.me || !isStaff()) return []; const r = S.me.role, o = [{ id: "statistika", label: "Statistika" }];
@@ -3213,6 +3218,7 @@ window.METODISTLAR = [
   const navCur = cur => grpKeyOf(cur) || cur;
   const curRoute = () => { const c = route(); return c === "topshiriqlar" || c === "eslatmalar" ? "masalalar" : c; };
   function drawPage(page, cur) {
+    if (amalOnly(S.me) && !AMAL_ONLY_ROUTES.includes(cur)) cur = "amaliyot";
     const gk = grpKeyOf(cur);
     if (!gk) { if (!navItems().some(i => i.id === cur)) cur = "bosh"; return (PAGES[cur] || PAGES.bosh)(page); }
     const tabs = GROUPS[gk].tabs(); const badges = S._grpBadges || {};
@@ -3234,6 +3240,7 @@ window.METODISTLAR = [
     let cur = route();
     if (cur === "topshiriqlar" || cur === "eslatmalar") { S.ui.pcat = "te"; S.ui.teTab = cur === "topshiriqlar" ? "t" : "e"; history.replaceState(null, "", "#/masalalar"); cur = "masalalar"; }
     if (!items.some(i => i.id === cur) && !grpOf(cur)) cur = "bosh";
+    if (amalOnly(S.me) && !AMAL_ONLY_ROUTES.includes(cur)) { cur = "amaliyot"; history.replaceState(null, "", "#/amaliyot"); }
     app.innerHTML = `
       <div class="shell">
         <aside class="sidebar ${S.navOpen ? "open" : ""}">
@@ -3571,7 +3578,7 @@ window.METODISTLAR = [
     if (r() === "asoschi") {
       const ceos = S.profiles.filter(p => p.role === "ceo" && p.active);
       const groups = ceos.map(c => ({ label: c.full_name, team: [c, ...S.profiles.filter(p => p.ceo_id === c.id && p.active)], n: S.profiles.filter(p => p.ceo_id === c.id && p.active).length }));
-      const own = S.profiles.filter(p => p.role === "xodim" && !p.ceo_id && p.active);
+      const own = S.profiles.filter(p => p.role === "xodim" && !p.ceo_id && p.active && !amalOnly(p));
       if (own.length) groups.push({ label: "Shaxsiy bo'limim", team: own, n: own.length });
       teamTable = `<table><thead><tr><th>Jamoa</th><th>Xodimlar</th><th>Bugungi hisobot</th><th class="hide-sm">Faol topshiriq</th><th>Muddati o'tgan</th></tr></thead><tbody>
         ${groups.map(({ label, team, n }) => {
@@ -8138,9 +8145,9 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
     return ROLES[p.role] || "";
   }
   // Monitoring bo'limi rahbari (asoschi) o'zi baholaydiganlar: bo'lim rahbarlari va shaxsiy bo'lim
-  const byFounder = (p, d = today()) => !!p && ((p.role === "ceo" && d < CEO_AUTO) || (p.role === "xodim" && !p.ceo_id));
+  const byFounder = (p, d = today()) => !!p && !amalOnly(p) && ((p.role === "ceo" && d < CEO_AUTO) || (p.role === "xodim" && !p.ceo_id));
   // Shaxsiy bo'lim (Monitoring bo'limi rahbariga to'g'ridan-to'g'ri bo'ysunadi) — KPI'da qatnashmaydi
-  const isPersonal = p => !!p && p.role === "xodim" && !p.ceo_id;
+  const isPersonal = p => !!p && p.role === "xodim" && !p.ceo_id && !amalOnly(p);
   const SIMPLE = { k: "umumiy", l: "Umumiy natija", s: "Ball", max: 100, auto: "reja", d: "Monitoring bo'limi rahbari qo'yadi. Qo'yilmasa — kunlik hisobot bahosidan (baho × 10)" };
   function deptOf(p) {
     if (!p) return "administratsiya";
@@ -9735,7 +9742,7 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
       : "Sizni bo'lim rahbaringiz baholaydi: har kuni kunlik baho (1–10) va bo'lim mezonlari bo'yicha KPI ballari. Har 2 haftada o'rtacha natija va darajangiz chiqadi.") : null);
     const staff = isStaff();
     const ceos = S.profiles.filter(p => p.active && p.role === "ceo");
-    const own = S.profiles.filter(p => p.active && p.role === "xodim" && !p.ceo_id);
+    const own = S.profiles.filter(p => p.active && p.role === "xodim" && !p.ceo_id && !amalOnly(p));
     const founder = S.profiles.find(p => p.role === "asoschi");
     page.innerHTML = `<section class="hero"><div class="hero-ic">${ic("info", 26)}</div><div style="flex:1;min-width:0"><div class="hero-k">Portal haqida batafsil</div>
         <h1>Registon · Monitoring bo'limi portali</h1><p>${esc(A.lead)}</p>
