@@ -5428,8 +5428,8 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
   //   → bir hafta ichida: rejaga ulgurmaslik xavfi → shu oy kam ko'rilgan → oxirgi marta boshqa xodim ko'rgan → kunlar soni.
   // Bir xil haftalik guruh ichida filiallar ustozlar soniga mos navbatlanadi. Oxirgi 7 kunda ko'rilgan ustoz tavsiya qilinmaydi.
   const REC_GAP = 7;
-  // Dekabr 2026: boshlang'ich ta'limni muddatidan oldin yopish uchun oraliq 7 emas, 5 kun
-  const recGapOf = (t, day) => t && canonSubj(t.subject) === BOSHL && String(day).slice(0, 7) === "2026-12" ? 5 : REC_GAP;
+  // Dekabr 2026: boshlang'ich ta'limni muddatidan oldin yopish uchun oraliq 7 emas, 4 kun (18-dekabrdan; avval 5)
+  const recGapOf = (t, day) => t && canonSubj(t.subject) === BOSHL && String(day).slice(0, 7) === "2026-12" ? 4 : REC_GAP;
   const RLS = { m: null, at: 0, busy: null };
   async function recSeenLoad(force) {
     if (!db.recLastSeen) return;
