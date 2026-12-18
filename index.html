@@ -5431,7 +5431,9 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
   // Dekabr 2026: boshlang'ich ta'limni muddatidan oldin yopish uchun oraliq 7 emas: 18–20-dekabr 4 kun, 21-dekabrdan yana 5 kun
   const recGapBase = (t, day) => t && canonSubj(t.subject) === BOSHL && String(day).slice(0, 7) === "2026-12" ? (String(day) >= "2026-12-21" ? 5 : 4) : REC_GAP;
   // Dekabr 2026: Buxoro va Sergeli Turkiston filiallari ustozlari (barcha fanlar) — 4 kun
-  const recGapOf = (t, day) => t && String(day).slice(0, 7) === "2026-12" && ["Buxoro", "Sergeli Turkiston"].includes(t.filial) ? Math.min(4, recGapBase(t, day)) : recGapBase(t, day);
+  // Dekabr 2026: boshlang'ich 0–1-sinflar ustozlari ham oy oxirigacha 4 kun
+  const recBoshl01 = t => !!t && canonSubj(t.subject) === BOSHL && /^[01](-|$)/.test(String(t.lead_class || (t.classes || [])[0] || ""));
+  const recGapOf = (t, day) => t && String(day).slice(0, 7) === "2026-12" && (["Buxoro", "Sergeli Turkiston"].includes(t.filial) || recBoshl01(t)) ? Math.min(4, recGapBase(t, day)) : recGapBase(t, day);
   const RLS = { m: null, at: 0, busy: null };
   async function recSeenLoad(force) {
     if (!db.recLastSeen) return;
