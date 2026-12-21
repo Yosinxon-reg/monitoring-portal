@@ -8261,11 +8261,16 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
     const sum = cells.reduce((a, c) => a + (c.val || 0), 0);
     const maxT = items.reduce((a, it) => a + it.max, 0);
     const ded = deptOf(p) === "intizomiy" ? izDed(p.id, d, lvl === "hafta" ? addD(d, 6) : addD(d, 13), lvl) : 0;
-    const bon = bonusOf(p.id, d, lvl === "kun" ? d : lvl === "hafta" ? addD(d, 6) : addD(d, 13));
+    const bTo = lvl === "kun" ? d : lvl === "hafta" ? addD(d, 6) : addD(d, 13);
+    const bon = bonusOf(p.id, d, bTo);
+    // 21-dekabr: bonus izohi — qaysi bonuslardan iborat (8-dekabr, erta kelganlik va h.k.)
+    const bonList = (S.kbonus || []).filter(b => b.user_id === p.id && b.day >= d && b.day <= bTo && +b.ball);
+    const bonGrp = {}; bonList.forEach(b => { const k = /^Erta kelgani/.test(b.sabab || "") ? "Erta kelganlik" : (b.sabab || "Bonus"); const g = bonGrp[k] = bonGrp[k] || { ball: 0, kun: [] }; g.ball += +b.ball; g.kun.push(fmtDate(b.day)); });
+    const bonWhy = Object.entries(bonGrp).map(([k, g]) => `${k}: +${rnd(g.ball)}${g.kun.length > 1 ? ` (${g.kun.length} kun)` : ` (${g.kun[0]})`}`);
     const pct = rnd(Math.max(0, sum / maxT * 100 - ded) + bon);
     const fin = lvl === "bosqich" ? K.finals.find(r => r.period_start === d && r.user_id === p.id) : null;
     const final = picked ? 100 : fin && fin.final_score !== null ? +fin.final_score : pct;
-    return { p, cells, sum: rnd(sum), maxT, pct, final, ded, bon, overridden: !!fin && !picked, picked, has: cells.some(c => c.val !== null) || !!fin || picked };
+    return { p, cells, sum: rnd(sum), maxT, pct, final, ded, bon, bonWhy, overridden: !!fin && !picked, picked, has: cells.some(c => c.val !== null) || !!fin || picked };
   }
   // 53: haftalik mezonlar uchun portal tavsiyasi (CEO qo'yadi): Baholash — xodim qo'ygan ballar taqsimoti; Tahlil — tavsiyalar
   function softRate(p, from, to) {
@@ -8490,6 +8495,7 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
                 : `<span class="${scoreOf(c.man) === null && !x.picked ? "kpi-auto" : ""}">${c.val ?? "—"}</span>`}${nb}</div>${barMini(c.val, c.it.max)}</td>`; }).join("")}
             <td><b>${x.sum}</b><span class="small muted">/${x.maxT}</span></td>
             <td>${lvl === "bosqich" && canRate(x.p) && !x.picked && !(isA && byFounder(x.p)) ? `<input class="kpi-in kpi-final ${x.overridden ? "set" : ""}" type="number" min="0" max="100" step="0.5" data-fu="${x.p.id}" value="${x.overridden ? x.final : ""}" placeholder="${x.pct}">%` : `<b>${x.final}%</b>`}
+              ${(x.bon || x.ded) && !x.picked ? `<div class="small muted kpi-bon-why" style="margin-top:4px;line-height:1.35;white-space:normal;min-width:120px">Jami ${x.sum}${x.maxT !== 100 ? ` (${rnd(x.sum / x.maxT * 100)}%)` : ""}${x.ded ? ` − ${rnd(x.ded)} chegirma` : ""}${x.bon ? ` + ${rnd(x.bon)} bonus` : ""}${(x.bonWhy || []).length ? `<br>${x.bonWhy.map(esc).join("<br>")}` : ""}</div>` : ""}
               ${isA && byFounder(x.p) && !x.picked && !isMax(x) ? `<div><button class="btn sm max-btn" data-max1="${x.p.id}" title="100 ball qo'yish">★ Maksimal ball</button></div>` : ""}</td></tr>`).join("")}
           </tbody></table>`;
     body.innerHTML = `<div class="row" style="margin:14px 0">${sel}<span class="small muted">${how}</span></div>
