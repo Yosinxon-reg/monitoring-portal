@@ -8460,7 +8460,9 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
     const byDept = lvl === "bosqich" && rankPool().length ? deptRanks(rankPool().map(p => kpiRow(p, lvl, d, K, awardId, reps)), d) : {};
     const saved = done ? savedByDept(L.ranks || [], d) : {};
     const myDept = deptOf(S.me), showSaved = lvl === "bosqich" && done && !isA && saved[myDept];
-    const rows = tab.rows.map(p => kpiRow(p, lvl, d, K, awardId, reps)).sort((a, b) => b.final - a.final);
+    // 23-dekabr: yakunlangan bosqichda — yakunlash paytida saqlangan natija ko'rsatiladi (keyingi tahrirlar uni o'zgartirmaydi)
+    const savedFin = {}; if (lvl === "bosqich" && done) (L.ranks || []).filter(r => r.period_start === d && r.final !== null).forEach(r => { savedFin[r.user_id] = +r.final; });
+    const rows = tab.rows.map(p => { const x = kpiRow(p, lvl, d, K, awardId, reps); if (savedFin[p.id] !== undefined) { x.live = x.final; x.final = savedFin[p.id]; x.frozen = true; } return x; }).sort((a, b) => b.final - a.final);
     const items = rows.length ? rows[0].cells.map(c => c.it) : (tab.simple ? [SIMPLE] : KPI_TPL[DEPTS[tab.id]?.tpl || DEPTS[deptOf(S.me)].tpl].items);
     const isMax = x => x.cells.every(c => scoreOf(c.man) === c.it.max);
     const maxOk = isA && rows.some(x => byFounder(x.p) && !x.picked && !isMax(x));
@@ -8494,13 +8496,13 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
               return `<td><div class="kpi-cell">${ed ? `<input class="kpi-in ${scoreOf(c.man) !== null ? "set" : ""}" type="number" min="0" max="${c.it.max}" step="0.5" data-u="${x.p.id}" data-c="${c.it.k}" data-max="${c.it.max}" value="${scoreOf(c.man) ?? ""}" placeholder="${ph}" title="${esc(c.au.why || "")}">`
                 : `<span class="${scoreOf(c.man) === null && !x.picked ? "kpi-auto" : ""}">${c.val ?? "—"}</span>`}${nb}</div>${barMini(c.val, c.it.max)}</td>`; }).join("")}
             <td><b>${x.sum}</b><span class="small muted">/${x.maxT}</span></td>
-            <td>${lvl === "bosqich" && canRate(x.p) && !x.picked && !(isA && byFounder(x.p)) ? `<input class="kpi-in kpi-final ${x.overridden ? "set" : ""}" type="number" min="0" max="100" step="0.5" data-fu="${x.p.id}" value="${x.overridden ? x.final : ""}" placeholder="${x.pct}">%` : `<b>${x.final}%</b>`}
+            <td>${x.frozen ? `<b>${x.final}%</b>${Math.abs(rnd(x.live) - x.final) >= 0.05 ? `<div class="small muted" title="Bosqich yakunlangandan keyin kiritilgan yoki o'zgartirilgan ma'lumotlar bo'yicha hozirgi hisob. Natija o'zgarmaydi — faqat «Qayta yakunlash» bosilsa yangilanadi.">hozirgi hisob: ${rnd(x.live)}%</div>` : ""}` : lvl === "bosqich" && canRate(x.p) && !x.picked && !(isA && byFounder(x.p)) ? `<input class="kpi-in kpi-final ${x.overridden ? "set" : ""}" type="number" min="0" max="100" step="0.5" data-fu="${x.p.id}" value="${x.overridden ? x.final : ""}" placeholder="${x.pct}">%` : `<b>${x.final}%</b>`}
               ${(x.bon || x.ded) && !x.picked ? `<div class="small muted kpi-bon-why" style="margin-top:4px;line-height:1.35;white-space:normal;min-width:120px">Jami ${x.sum}${x.maxT !== 100 ? ` (${rnd(x.sum / x.maxT * 100)}%)` : ""}${x.ded ? ` − ${rnd(x.ded)} chegirma` : ""}${x.bon ? ` + ${rnd(x.bon)} bonus` : ""}${(x.bonWhy || []).length ? `<br>${x.bonWhy.map(esc).join("<br>")}` : ""}</div>` : ""}
               ${isA && byFounder(x.p) && !x.picked && !isMax(x) ? `<div><button class="btn sm max-btn" data-max1="${x.p.id}" title="100 ball qo'yish">★ Maksimal ball</button></div>` : ""}</td></tr>`).join("")}
           </tbody></table>`;
     body.innerHTML = `<div class="row" style="margin:14px 0">${sel}<span class="small muted">${how}</span></div>
       ${appPend.length ? appealsCard(appPend) : ""}
-      ${lvl === "bosqich" && isA ? winCard(byDept, d, { done,
+      ${lvl === "bosqich" && isA ? winCard(done && Object.keys(saved).length ? saved : byDept, d, { done,
           right: `<label class="small" style="margin:0">Rahbar tanlovi (ixtiyoriy):</label><select id="kpi-award" style="width:auto"><option value="">— yo'q —</option>${rankPool().map(p => `<option value="${p.id}" ${awardId === p.id ? "selected" : ""}>${esc(p.full_name)}</option>`).join("")}</select>
             <button class="btn ${done ? "ghost" : "primary"} sm" id="kpi-fin">🏁 ${done ? "Qayta yakunlash" : "Bosqichni yakunlash"}</button>`,
           foot: (awardId ? `<p class="small muted" style="margin:10px 0 0">Rahbar tanlagan xodimning bu bosqichdagi barcha ballari 100 qilingan.</p>` : "")
