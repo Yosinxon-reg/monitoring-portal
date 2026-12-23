@@ -3668,7 +3668,7 @@ window.METODISTLAR = [
             ${active.length ? active.slice(0, 6).map(taskLine).join("") : `<div class="empty">Faol topshiriq yo'q</div>`}</div>
         </div>
       </div>${recentPosts()}`;
-    bindTaskLines(page); bindPostLines(page); todayInsert(page); kunInsert(page); riskInsert(page); nameAskInsert(page); skipInsert(page); izInsert(page); chatInsert(page);
+    bindTaskLines(page); bindPostLines(page); todayInsert(page); kunInsert(page); riskInsert(page); mySubjInsert(page); nameAskInsert(page); skipInsert(page); izInsert(page); chatInsert(page);
     const nb = $("#notif-on", page);
     if (nb) nb.onclick = async () => { try { const r = await Notification.requestPermission(); toast(r === "granted" ? "Eslatmalar yoqildi" : "Eslatmalar yoqilmadi"); } catch (e) {} nb.remove(); };
   }
@@ -5308,7 +5308,7 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
     if (subs.length) return subs.includes(c);
     return c !== BOSHL && c !== BOG;
   }
-  const canPlan = () => !!S.me && (S.me.role === "asoschi" || S.me.role === "ceo" || (S.me.role === "xodim" && deptOf(S.me) === "akademik"));
+  const canPlan = () => !!S.me && (S.me.role === "asoschi" || S.me.role === "ceo" || (S.me.role === "xodim" && !amalOnly(S.me) && (deptOf(S.me) === "akademik" || subsOf(S.me).length > 0)));
   const canPlanAdmin = () => !!S.me && (S.me.role === "asoschi" || isAkCeo());
   const canPlanPdf = () => !!S.me && (S.me.role === "asoschi" || S.me.role === "ceo");
 
@@ -5366,6 +5366,29 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
       done: rows.filter(r => r.st === "done").length, part: rows.filter(r => r.st === "part").length, zero: rows.filter(r => r.st === "zero").length,
       dek, lag: rows.filter(r => r.lag), risk: rows.filter(r => r.risk), over: rows.filter(r => r.over),
       byAuthor: Object.values(by).map(b => ({ id: b.id, n: b.n, tn: b.t.size })).sort((a, b) => b.n - a.n) };
+  }
+  // 23-dekabr: fanlar bo'yicha holat — reja, ko'rilgan, qolgan va kuniga nechta (har kim o'z fanlari bo'yicha)
+  function subjStatusHtml(P, o = {}) {
+    if (!P || !P.rows.length) return "";
+    const t = P.at, dLeft = P.cur ? P.left + (isSchoolDay(t) && t >= P.ms && t <= P.me ? 1 : 0) : 0;
+    const g = {}; P.rows.forEach(r => { const k = canonSubj(r.t.subject) || "—"; const x = g[k] = g[k] || { s: k, tn: 0, plan: 0, got: 0, need: 0, open: 0 };
+      x.tn++; x.plan += r.plan; x.got += Math.min(r.n, r.plan); x.need += r.need; if (r.need > 0) x.open++; });
+    const L = Object.values(g).sort((a, b) => b.need - a.need || a.s.localeCompare(b.s));
+    const T = L.reduce((a, x) => ({ tn: a.tn + x.tn, plan: a.plan + x.plan, got: a.got + x.got, need: a.need + x.need, open: a.open + x.open }), { tn: 0, plan: 0, got: 0, need: 0, open: 0 });
+    const pd = n => !P.cur ? "—" : !n ? "✓" : dLeft ? (n / dLeft < 1 ? "≈1" : String(Math.ceil(n / dLeft - 1e-9))) : "—";
+    const pc = x => x.plan ? Math.round(x.got / x.plan * 100) : 0;
+    const row = (x, b) => `<tr${b ? ' class="tot"' : ""}><td>${b ? "<b>Jami</b>" : esc(x.s)}</td><td>${x.tn}</td><td>${x.plan}</td><td>${x.got} <span class="small muted">(${pc(x)}%)</span></td><td><b>${x.need}</b>${x.open ? ` <span class="small muted">· ${x.open} ustoz</span>` : ""}</td><td><b>${pd(x.need)}</b></td></tr>`;
+    return `<div class="card" id="${o.id || "subj-st"}" style="margin-bottom:16px"><div class="card-head"><h2>📚 ${esc(o.title || "Fanlar bo'yicha holat")} — ${mLabel(P.ms)}</h2><span class="spacer"></span>${o.link ? `<a href="#/oylik-reja" class="btn sm">Oylik reja →</a>` : ""}</div>
+      <div class="table-wrap"><table><thead><tr><th>Fan</th><th>Ustozlar</th><th>Oylik reja</th><th>Ko'rildi</th><th>Qolgan dars</th><th>Kuniga</th></tr></thead><tbody>
+      ${L.map(x => row(x)).join("")}${L.length > 1 ? row(T, true) : ""}</tbody></table></div>
+      <p class="small muted" style="margin:8px 0 0">${P.cur ? `Oy oxirigacha <b>${dLeft}</b> ish kuni qoldi (bugun bilan; dam kunlari hisobga olinmaydi). «Kuniga» — qolgan darslarni shu kunlarga teng bo'lganda kuniga nechta ko'rish kerakligi.` : "Oy yakunlangan."} Bir ustozning bir kunda faqat 1 ta darsi hisoblanadi.</p></div>`;
+  }
+  function mySubjInsert(page) {
+    if (!S.me || S.me.role !== "xodim" || amalOnly(S.me) || !S.teachers) return;
+    const subs = mySubs(); if (!subs.length) return;
+    const html = subjStatusHtml(planCalc(mStart(today()), { bog: "all" }), { id: "my-subj-st", title: "Mening fanlarim", link: canPlan() });
+    if (!html) return; const old = $("#my-subj-st", page); if (old) old.remove();
+    const st = $(".stats", page); if (st) st.insertAdjacentHTML("afterend", html);
   }
   const plStCls = r => r.st === "done" ? "ok" : r.st === "part" ? "mid" : "no";
   const plCount = r => `<span class="pl-cnt ${plStCls(r)}" title="Bu oy ${r.n} marta ko'rilgan, reja ${r.plan}">${r.n}/${r.plan}</span>`;
@@ -6032,6 +6055,7 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
         <div class="stats st5 pl-stats">
           ${sBtn("done", "Reja bajarildi", `<span class="pl-c ok">${P.done}</span>`)}${sBtn("part", "Qisman", `<span class="pl-c mid">${P.part}</span>`)}${sBtn("zero", "Umuman ko'rilmagan", `<span class="pl-c no">${P.zero}</span>`)}${P.dek ? sBtn("lag", "Rejadan ortda", `<span class="pl-c no">${P.lag.length}</span>`) : ""}
           ${P.cur ? sBtn("risk", "Xavf ostida", `<span class="pl-c no">${P.risk.length}</span>`) : stat("Xavf ostida", `<span class="pl-c no">—</span>`)}${sBtn("over", "Ortiqcha ko'rilgan", `<span class="pl-c">${P.over.length}</span>`)}<div class="stat pl-sbtn" role="button" tabindex="0" data-plex="1" title="Ro'yxatni ko'rish"><div class="l">Kam ko'riladi / ko'rilmaydi</div><div class="v"><span class="pl-c" style="color:#b7791f">${EXL.length}</span></div><div class="small muted">kam ${EXL.filter(z => z.k === "low").length} · ko'rilmaydi ${EXL.filter(z => z.k === "zero").length} · ketgan ${EXL.filter(z => z.k === "left").length}</div><div class="pl-sgo">ro'yxatni ko'rish →</div></div></div></div>
+      ${subj ? "" : subjStatusHtml(allP, { title: subs.length ? "Mening fanlarim" : "Fanlar bo'yicha holat" })}
       ${P.cur && P.risk.length ? `<div class="card pl-risk"><div class="card-head"><h2>⏳ Rejaga ulgurmasligi mumkin</h2><span class="spacer"></span><span class="small muted">Oy oxirigacha ${P.left} ish kuni qoldi · oraliq ${GAP_DAYS} ish kuni hisobida</span></div>
         ${canPlanAdmin() ? `<div class="row" style="gap:8px;margin:0 0 8px;flex-wrap:wrap"><label class="row" style="gap:6px;align-items:center;font-weight:400"><input type="checkbox" id="as-all" style="width:auto"> Hammasini belgilash (${P.risk.length})</label><span class="spacer"></span><button type="button" class="btn sm primary" id="as-go2">🧭 Intizomiy bo'limga yordamga berish</button></div>` : ""}
         ${(canPlanAdmin() ? P.risk : P.risk.slice(0, 30)).map(r => `<div class="list-item">${canPlanAdmin() ? `<input type="checkbox" data-asc="${r.t.id}" style="width:auto">` : ""}<div style="flex:1;min-width:0"><div class="t">${esc(r.t.full_name)}${directedFor(r.t.id).length ? ` <span class="pl-tag2">🧭 ${esc(directedFor(r.t.id).map(h => shortName(h.to_id)).join(", "))}</span>` : ""}</div><div class="small muted">${esc([canonSubj(r.t.subject), r.t.filial].filter(Boolean).join(" · "))}${r.last ? ` · oxirgi: ${fmtDate(r.last.day)}` : " · hali kuzatilmagan"}</div></div>${plCount(r)}<span class="small muted" style="white-space:nowrap">yana ${r.need} marta</span>${canPlanAdmin() ? `<button type="button" class="btn sm" data-tst="${r.t.id}">⚙ Holati / reja</button>` : ""}</div>`).join("")}
