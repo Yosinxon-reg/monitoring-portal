@@ -8344,7 +8344,7 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
   // G'oliblik sharti (1- va 2-o'rin uchun): 2 kundan ko'p sababsiz kelmagan yoki rejani 70% dan kam bajargan — g'olib bo'lmaydi
   function eligOf(x, d) {
     if (!d || d < AK_V2) return null; const why = [];
-    let ab = 0; for (let z = d; z <= pEnd(d) && z <= today(); z = addD(z, 1)) { const a = deptOf(x.p) === "akademik" ? attDay(x.p, z) : (isAbsent(x.p.id, z) ? { absent: true } : null); if (a && a.absent && !a.excused) ab++; }
+    let ab = 0; for (let z = d; z <= pEnd(d) && z <= today(); z = addD(z, 1)) { if (onLeave(x.p, z)) continue; /* sababli (ta'til) kunlar hisoblanmaydi */ const a = deptOf(x.p) === "akademik" ? attDay(x.p, z) : (isAbsent(x.p.id, z) ? { absent: true } : null); if (a && a.absent && !a.excused) ab++; }
     if (ab > 2) why.push(`${ab} kun sababsiz kelmagan`);
     const rc = (x.cells || []).find(c => c.it.k === "reja"); if (rc && rc.val !== null && rc.val !== undefined && +rc.val / rc.it.max < 0.7) why.push(`reja ${Math.round(+rc.val / rc.it.max * 100)}% bajarilgan`);
     return why.length ? why.join(", ") : null;
