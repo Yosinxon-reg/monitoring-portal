@@ -2313,6 +2313,7 @@ window.LESSONS = [
           sb.from("kpi_stage_rank").select("*").gte("period_start", from).lte("period_start", to)]);
         return { stages: chk(st), ranks: chk(rk) }; },
       async finalizeStage(ps, rows, notify) { return chk(await sb.rpc("kpi_finalize", { ps, items: rows, notify: !!notify })); },
+      async koinAward(ps, ldr) { return chk(await sb.rpc("koin_award_stage", { ps, ldr: ldr || [] })); },
       async stageSeen(ps) { try { await sb.rpc("kpi_stage_seen", { ps }); } catch (e) {} return true; },
       async listSelfLogs(from, to, uid) { let q = sb.from("self_logs").select("*").gte("log_date", from).lte("log_date", to).order("log_date", { ascending: false }); if (uid) q = q.eq("user_id", uid); return chk(await q); },
       async saveSelfLog(date, body) { chk(await sb.from("self_logs").upsert({ user_id: meCache.id, log_date: date, body }, { onConflict: "user_id,log_date" })); return true; },
@@ -2941,6 +2942,7 @@ window.METODISTLAR = [
   const isStaff = () => ["asoschi", "ceo", "xodim"].includes(S.me?.role);
 
   const ICON = {
+    coin: '<circle cx="12" cy="12" r="9"/><path d="M14.8 9.2a3.6 3.6 0 1 0 0 5.6"/>',
     home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     task: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',
     report: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
@@ -3182,6 +3184,8 @@ window.METODISTLAR = [
       const tt = GROUPS.tahlil.tabs();
       if (tt.length) items.push({ id: "tahlil", href: tt[0].id, label: "Tahlil", icon: "pie", sec: "Tahlil" });
     }
+    // 26-dekabr: Koin market (alohida sahifa, shu login bilan) — Akademik/Intizomiy xodimlari, rahbarlar va asoschi
+    if (r === "asoschi" || r === "ceo" || (r === "xodim" && S.me.ceo_id && ["akademik", "intizomiy"].includes(deptOf(S.me)))) items.push({ id: "koin-market", url: "market.html", label: "Koin market", icon: "coin" });
     if (r === "asoschi") items.push({ id: "xodimlar", label: "Foydalanuvchilar", icon: "users", sec: "Jamoa" });
     if (r === "ceo") items.push({ id: "xodimlar", label: "Jamoam", icon: "users", sec: "Jamoa" });
     // "Videolar", "Savol-javob", "Zoom" bo'limlari yopilgan (2026-10-29)
@@ -3189,7 +3193,7 @@ window.METODISTLAR = [
     return items;
   }
   const route = () => (location.hash.replace(/^#\/?/, "") || "bosh").split("?")[0];
-  const navHtml = (items, cur) => items.map(i => `${i.sec ? `<div class="nav-sec">${esc(i.sec)}</div>` : ""}<a href="#/${i.href || i.id}" class="${i.id === cur ? "active" : ""}">${ic(i.icon)}<span>${esc(i.label)}</span>${i.badge ? `<span class="badge">${i.badge}</span>` : ""}${i.badge2 ? `<span class="badge soft" title="${esc(i.b2t || "")}">✓${i.badge2}</span>` : ""}</a>`).join("");
+  const navHtml = (items, cur) => items.map(i => `${i.sec ? `<div class="nav-sec">${esc(i.sec)}</div>` : ""}<a href="${i.url ? i.url : "#/" + (i.href || i.id)}" class="${i.id === cur ? "active" : ""}">${ic(i.icon)}<span>${esc(i.label)}</span>${i.badge ? `<span class="badge">${i.badge}</span>` : ""}${i.badge2 ? `<span class="badge soft" title="${esc(i.b2t || "")}">✓${i.badge2}</span>` : ""}</a>`).join("");
   // Bo'limlar guruhlari: bir xil vazifadagi sahifalar bitta menyu bandida, yuqoridagi tablar orqali o'tiladi (2026-11-05)
   // Hisobot va reyting: xodimlar/rahbarlar hisoboti, reja va reytinglari
   function grpTabs() {
@@ -8426,7 +8430,12 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
       <label class="row" style="gap:6px;align-items:center;font-weight:400"><input type="checkbox" id="fz-n" ${done ? "" : "checked"} style="width:auto"> Botga xabar yuborish (${rows.length} xodim)</label>`,
       `<button class="btn ghost" data-close>Bekor qilish</button><button class="btn primary" id="fz-go">🏁 ${done ? "Qayta yakunlash" : "Bosqichni yakunlash"}</button>`);
     $("#fz-go", m).onclick = async () => { const b = $("#fz-go", m); b.disabled = true; b.textContent = "Yuborilmoqda…";
-      try { await db.finalizeStage(d, rows, $("#fz-n", m).checked); STG.at = 0; closeModal(); toast(`${bosqichNo(d)}-bosqich yakunlandi${$("#fz-n", m) && $("#fz-n", m).checked ? " — xodimlarga xabar yuborildi" : ""}`); after && after(); }
+      try { await db.finalizeStage(d, rows, $("#fz-n", m).checked); STG.at = 0; closeModal(); toast(`${bosqichNo(d)}-bosqich yakunlandi${$("#fz-n", m) && $("#fz-n", m).checked ? " — xodimlarga xabar yuborildi" : ""}`);
+        // 26-dekabr: Koin market — 5-bosqichdan bosqich yakunida 400 koin taqsimlanadi (rahbarlar ulushi uchun oylik reyting ham yuboriladi)
+        if (d >= KPI_V3 && db.koinAward) { try { const ms = mStart(pEnd(d)); let ldr = [];
+          try { const ctx = await crLoad(ms); ldr = S.profiles.filter(p => p.role === "ceo" && p.active).map(c => ({ id: c.id, ceo: crMonth(c, ms, ctx).final })).filter(x => x.ceo !== null && x.ceo !== undefined); } catch (e) { ldr = []; }
+          const kr = await db.koinAward(d, ldr); if (kr && kr.total) toast(`🪙 ${kr.total} koin taqsimlandi — Koin marketda ko'rinadi`); } catch (e) { toast("Koin taqsimotida xato: " + (e.message || e), true); } }
+        after && after(); }
       catch (e) { b.disabled = false; b.textContent = "🏁 Bosqichni yakunlash"; toast(e.message || String(e), true); } };
   }
   // Portalga kirganda: yangi yakunlangan bosqich — g'oliblarga tabriknoma, qolganlarga o'z natijasi (bir marta)
