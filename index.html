@@ -2314,6 +2314,9 @@ window.LESSONS = [
         return { stages: chk(st), ranks: chk(rk) }; },
       async finalizeStage(ps, rows, notify) { return chk(await sb.rpc("kpi_finalize", { ps, items: rows, notify: !!notify })); },
       async koinAward(ps, ldr) { return chk(await sb.rpc("koin_award_stage", { ps, ldr: ldr || [] })); },
+      async koinBal(mem, role) { const out = {}; if (mem) out.bal = chk(await sb.rpc("koin_balance"));
+        if (role !== "xodim") { const c = await sb.from("koin_orders").select("id", { count: "exact", head: true }).eq("status", "kutilmoqda"); out.pend = c.count || 0; }
+        if (role === "ceo") { const q = await sb.rpc("koin_ceo_quota"); out.q = q.error ? null : q.data; } return out; },
       async stageSeen(ps) { try { await sb.rpc("kpi_stage_seen", { ps }); } catch (e) {} return true; },
       async listSelfLogs(from, to, uid) { let q = sb.from("self_logs").select("*").gte("log_date", from).lte("log_date", to).order("log_date", { ascending: false }); if (uid) q = q.eq("user_id", uid); return chk(await q); },
       async saveSelfLog(date, body) { chk(await sb.from("self_logs").upsert({ user_id: meCache.id, log_date: date, body }, { onConflict: "user_id,log_date" })); return true; },
@@ -3626,7 +3629,7 @@ window.METODISTLAR = [
           </div>
         </div>
       </div>${recentPosts()}`;
-    bindTaskLines(page); bindPostLines(page); bindCeoRepCard(page); bindSelfLogCard(page); todayInsert(page); kunInsert(page); nameAskInsert(page); skipInsert(page); deptRepInsert(page); izInsert(page); revInsert(page); wtInsert(page); chatInsert(page);
+    bindTaskLines(page); bindPostLines(page); bindCeoRepCard(page); bindSelfLogCard(page); todayInsert(page); kunInsert(page); koinInsert(page); nameAskInsert(page); skipInsert(page); deptRepInsert(page); izInsert(page); revInsert(page); wtInsert(page); chatInsert(page);
     $$("[data-info]", page).forEach(el => el.onclick = () => infoModal(person(el.dataset.info)));
     $$("[data-wrep]", page).forEach(el => el.onclick = () => openStaffReport(person(el.dataset.wrep), t));
   }
@@ -3672,7 +3675,7 @@ window.METODISTLAR = [
             ${active.length ? active.slice(0, 6).map(taskLine).join("") : `<div class="empty">Faol topshiriq yo'q</div>`}</div>
         </div>
       </div>${recentPosts()}`;
-    bindTaskLines(page); bindPostLines(page); todayInsert(page); kunInsert(page); riskInsert(page); mySubjInsert(page); nameAskInsert(page); skipInsert(page); izInsert(page); chatInsert(page);
+    bindTaskLines(page); bindPostLines(page); todayInsert(page); kunInsert(page); riskInsert(page); koinInsert(page); mySubjInsert(page); nameAskInsert(page); skipInsert(page); izInsert(page); chatInsert(page);
     const nb = $("#notif-on", page);
     if (nb) nb.onclick = async () => { try { const r = await Notification.requestPermission(); toast(r === "granted" ? "Eslatmalar yoqildi" : "Eslatmalar yoqilmadi"); } catch (e) {} nb.remove(); };
   }
@@ -5386,6 +5389,24 @@ ${izH ? `<div class="card ar-help ${F.izOn ? "open" : ""}" style="margin-top:16p
       <div class="table-wrap"><table><thead><tr><th>Fan</th><th>Ustozlar</th><th>Oylik reja</th><th>Ko'rildi</th><th>Qolgan dars</th><th>Kuniga</th></tr></thead><tbody>
       ${L.map(x => row(x)).join("")}${L.length > 1 ? row(T, true) : ""}</tbody></table></div>
       <p class="small muted" style="margin:8px 0 0">${P.cur ? `Oy oxirigacha <b>${dLeft}</b> ish kuni qoldi (bugun bilan; dam kunlari hisobga olinmaydi). «Kuniga» — qolgan darslarni shu kunlarga teng bo'lganda kuniga nechta ko'rish kerakligi.` : "Oy yakunlangan."} Bir ustozning bir kunda faqat 1 ta darsi hisoblanadi.</p></div>`;
+  }
+  // 26-dekabr: bosh sahifada «Mening koinlarim» (Koin market)
+  const koinMember = p => !!p && (p.role === "ceo" || (p.role === "xodim" && !!p.ceo_id && ["akademik", "intizomiy"].includes(deptOf(p))));
+  async function koinInsert(page) {
+    if (!S.me || !db.koinBal || amalOnly(S.me)) return;
+    const mem = koinMember(S.me); if (!mem && S.me.role !== "asoschi") return;
+    let k; try { k = await db.koinBal(mem, S.me.role); } catch (e) { return; }
+    if (!page.isConnected) return; const old = $("#koin-card", page); if (old) old.remove();
+    const b = k.bal || null, pend = k.pend || 0, q = k.q;
+    if (!mem && !pend) return;
+    const coin = `<span style="display:inline-flex;width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#ffd35a,#e39400);color:#fff;font-weight:800;align-items:center;justify-content:center;font-family:Georgia,serif;flex:none">K</span>`;
+    const html = `<div class="card" id="koin-card" style="margin-bottom:16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,#fff8e6,#fff);border:1px solid #f5dc9e">
+      ${coin}<div style="flex:1;min-width:180px">${mem ? `<div class="small muted">Mening koinlarim</div><div style="font-size:24px;font-weight:800;color:#b97d00;line-height:1.2">${(b ? b.free : 0).toLocaleString("ru-RU")} koin</div>
+        <div class="small muted">${b && b.hold ? `Buyurtmalarda band: ${b.hold} · ` : ""}Koinlar har bosqich yakunida KPI natijasiga qarab tushadi</div>` : `<div style="font-weight:700">Koin market</div>`}
+        ${q && q.limit ? `<div class="small" style="margin-top:4px">🎁 Xodimlaringizga bonus: <b>${q.left}</b> / ${q.limit} koin qoldi (${q.no}-bosqich)</div>` : ""}
+        ${pend ? `<div class="small" style="margin-top:4px;color:#b45309">📦 <b>${pend}</b> ta buyurtma tasdiq kutmoqda</div>` : ""}</div>
+      <a class="btn primary" href="market.html${pend && !mem ? "#boshqaruv" : ""}">Koin marketga o'tish →</a></div>`;
+    const st = $(".stats", page); if (st) st.insertAdjacentHTML("afterend", html); else { const h = $(".page-head", page) || page.firstElementChild; if (h) h.insertAdjacentHTML("afterend", html); }
   }
   function mySubjInsert(page) {
     if (!S.me || S.me.role !== "xodim" || amalOnly(S.me) || !S.teachers) return;

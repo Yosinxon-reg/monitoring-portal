@@ -143,9 +143,10 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--brand-soft)
   const chk = r => { if (r.error) throw r.error; return r.data; };
   const ST = { kutilmoqda: ["Kutilmoqda", "gold"], tasdiqlandi: ["Tasdiqlandi", ""], topshirildi: ["Topshirildi", "ok"], rad: ["Rad etildi", "bad"], bekor: ["Bekor qilindi", "gray"] };
   const stTag = s => { const x = ST[s] || [s, "gray"]; return `<span class="tag ${x[1]}">${x[0]}</span>`; };
-  const KIND = { bosqich: "Bosqich natijasi", golib: "G'oliblik mukofoti", rahbar: "Rahbar ulushi", xarid: "Xarid", tuzatish: "Tuzatish" };
+  const KIND = { bosqich: "Bosqich natijasi", golib: "G'oliblik mukofoti", rahbar: "Rahbar ulushi", rahbar_bonus: "Rahbar bonusi", xarid: "Xarid", tuzatish: "Tuzatish" };
+  const som = n => fmt(n) + " so'm";
 
-  const S = { me: null, member: false, admin: false, asoschi: false, bal: null, products: [], ledger: [], orders: [], all: [], balances: [], tab: "market", sub: "orders", busy: false };
+  const S = { me: null, member: false, admin: false, asoschi: false, bal: null, products: [], ledger: [], orders: [], all: [], balances: [], comments: [], names: {}, cost: {}, cash: [], due: [], stats: null, quota: null, staff: [], tab: "market", sub: "orders", busy: false };
 
   function loginToEmail(v) { v = String(v || "").trim(); if (v.includes("@")) return v.toLowerCase(); let d = v.replace(/\D/g, ""); if (d.length === 9) d = "998" + d; return d + "@" + LOGIN_DOMAIN; }
 
@@ -180,23 +181,34 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--brand-soft)
       sb.from("koin_ledger").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(200),
       sb.from("koin_orders").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(100),
     ];
+    q.push(sb.from("koin_comments").select("*").order("created_at", { ascending: true }).limit(1000));
+    q.push(sb.rpc("koin_names"));
     if (S.admin) {
       q.push(sb.from("koin_orders").select("*").order("created_at", { ascending: false }).limit(300));
       q.push(sb.rpc("koin_balances"));
-      q.push(sb.from("profiles").select("id,full_name").limit(500));
+      q.push(sb.from("profiles").select("id,full_name,ceo_id,role,active").limit(500));
     }
     const r = await Promise.all(q);
     S.products = chk(r[0]) || []; S.bal = r[1].error ? null : r[1].data; S.ledger = chk(r[2]) || []; S.orders = chk(r[3]) || [];
-    if (S.admin) { S.all = chk(r[4]) || []; S.balances = chk(r[5]) || []; S.names = {}; (chk(r[6]) || []).forEach(p => { S.names[p.id] = p.full_name; }); }
+    S.comments = r[4].error ? [] : (r[4].data || []); S.names = {}; (r[5].error ? [] : (r[5].data || [])).forEach(p => { S.names[p.id] = p.full_name; });
+    if (S.admin) { S.all = chk(r[6]) || []; S.balances = chk(r[7]) || []; const pr = chk(r[8]) || [];
+      S.staff = S.me.role === "ceo" ? pr.filter(p => p.ceo_id === S.me.id && p.role === "xodim" && p.active && S.balances.some(b => b.user_id === p.id)) : []; }
+    if (S.me.role === "ceo") { const qq = await sb.rpc("koin_ceo_quota"); S.quota = qq.error ? null : qq.data; }
+    if (S.asoschi) {
+      const [c1, c2, c3, c4] = await Promise.all([sb.from("koin_product_cost").select("*"), sb.from("koin_cash").select("*").order("created_at", { ascending: false }).limit(300), sb.rpc("koin_cash_due"), sb.rpc("koin_stats")]);
+      S.cost = {}; (c1.data || []).forEach(x => { S.cost[x.product_id] = +x.cost_som; }); S.cash = c2.data || [];
+      S.due = (c3.data || []).map(x => typeof x === "string" ? x : Object.values(x)[0]); S.stats = c4.error ? null : c4.data;
+    }
   }
   const prodOf = id => S.products.find(p => p.id === id) || {};
   const pendingAll = () => S.all.filter(o => o.status === "kutilmoqda");
+  const cmOf = id => S.comments.filter(c => c.product_id === id);
 
   // ---------------- ko'rinish
   function shell(body) {
     const tabs = [["market", "🛍 Market"]];
     if (S.member) { tabs.push(["koin", "🪙 Koinlarim"]); tabs.push(["buyurtma", "📦 Buyurtmalarim"]); }
-    if (S.admin) tabs.push(["boshqaruv", "⚙️ Boshqaruv", pendingAll().length]);
+    if (S.admin) tabs.push(["boshqaruv", "⚙️ Boshqaruv", pendingAll().length + (S.asoschi ? S.due.length : 0)]);
     $("#app").innerHTML = alif(`<header class="top"><div class="top-in">
         <div class="logo">${coin("coin")}<div>Koin market<small>Registon · Monitoring bo'limi</small></div></div>
         <span class="spacer"></span>
@@ -214,6 +226,7 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--brand-soft)
     return `<div class="rules">🪙 <b>Koin qanday olinadi?</b> Har KPI bosqichi yakunida 400 koinlik jamg'arma taqsimlanadi:
       eng yaxshi natijalar — Akademik bo'limdan 7 kishi (140 koin) va Intizomiy bo'limdan 3 kishi (60 koin) natija foiziga qarab;
       g'oliblarga qo'shimcha — 1-o'rin <b>+50</b>, 2-o'rin <b>+20</b> (har bo'limda); rahbarlarga 60 koin.
+      Bundan tashqari bo'lim rahbarlari har bosqichda o'z xodimlariga bonus beradi: Akademik — 30 koingacha, Intizomiy — 20 koingacha (5 yoki 10 koindan).
       Koinlar 5-bosqichdan (21-dekabr – 17-yanvar) boshlab beriladi.</div>`;
   }
 
@@ -225,9 +238,10 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--brand-soft)
       ${!list.length ? `<div class="card empty"><span class="e">🎁</span>Hozircha mahsulotlar qo'shilmagan.${S.admin ? `<br><br><a class="btn primary" href="#boshqaruv" data-sub="prod">Mahsulot qo'shish</a>` : ""}</div>` :
       `<div class="grid">${list.map(p => { const left = p.stock === null ? null : p.stock; const can = S.member && p.active && free >= p.price && (left === null || left > 0);
         return `<div class="prod">
-          <div class="img">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy">` : `<span class="ph">🎁</span>`}</div>
+          <div class="img" data-open="${p.id}" style="cursor:pointer">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy">` : `<span class="ph">🎁</span>`}</div>
           <div class="bd">
-            <div class="nm">${esc(p.name)}</div>
+            <div class="row" style="gap:6px"><span class="tag gray" data-noalif>${esc(p.code || "")}</span><span class="spacer"></span><a href="javascript:void 0" data-open="${p.id}" class="small">💬 ${cmOf(p.id).length}</a></div>
+            <div class="nm" data-open="${p.id}" style="cursor:pointer">${esc(p.name)}</div>
             ${p.description ? `<div class="ds">${esc(p.description)}</div>` : `<div class="ds"></div>`}
             <div class="row"><span class="price">${coin("coin")}${fmt(p.price)}</span><span class="spacer"></span>
               ${!p.active ? `<span class="tag gray">Yashirin</span>` : left === null ? "" : left > 0 ? `<span class="tag">${left} ta qoldi</span>` : `<span class="tag bad">Tugagan</span>`}</div>
@@ -276,6 +290,9 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--brand-soft)
 
   function vAdmin() {
     const segs = [["orders", `Buyurtmalar${pendingAll().length ? ` (${pendingAll().length})` : ""}`], ["prod", "Mahsulotlar"], ["bal", "Balanslar"]];
+    if (S.me.role === "ceo") segs.push(["bonus", "🎁 Bonus berish"]);
+    if (S.asoschi) segs.push(["moliya", `💰 Moliya${S.due.length ? ` (${S.due.length})` : ""}`]);
+    if (!segs.some(x => x[0] === S.sub)) S.sub = "orders";
     let body = "";
     if (S.sub === "orders") {
       const pend = S.all.filter(o => o.status === "kutilmoqda" || o.status === "tasdiqlandi"), done = S.all.filter(o => !(o.status === "kutilmoqda" || o.status === "tasdiqlandi"));
@@ -285,12 +302,43 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--brand-soft)
     } else if (S.sub === "prod") {
       body = `<div class="row" style="margin-bottom:12px"><span class="muted">${S.products.length} ta mahsulot</span><span class="spacer"></span><button class="btn primary" data-edit="new">+ Mahsulot qo'shish</button></div>
         <div class="card">${!S.products.length ? `<div class="empty"><span class="e">🎁</span>Birinchi mahsulotni qo'shing: nomi, rasmi va necha koin turishi.</div>` :
-        `<table><thead><tr><th></th><th>Nomi</th><th>Narx</th><th class="hide-m">Qoldiq</th><th>Holat</th><th></th></tr></thead><tbody>
+        `<table><thead><tr><th></th><th>Kod / nomi</th><th>Narx</th>${S.asoschi ? `<th class="hide-m">Haqiqiy narx</th>` : ""}<th class="hide-m">Qoldiq</th><th>Holat</th><th></th></tr></thead><tbody>
           ${S.products.map(p => `<tr><td>${p.image_url ? `<img class="thumb" src="${esc(p.image_url)}" alt="">` : `<span class="thumb">🎁</span>`}</td>
-            <td><b>${esc(p.name)}</b><div class="small muted">${esc(p.description || "")}</div></td>
-            <td class="amt" style="color:var(--gold-d)">${fmt(p.price)}</td><td class="hide-m">${p.stock === null ? "cheksiz" : p.stock}</td>
+            <td><span class="tag gray">${esc(p.code || "")}</span> <b>${esc(p.name)}</b><div class="small muted">${esc(p.description || "")}</div></td>
+            <td class="amt" style="color:var(--gold-d)">${fmt(p.price)}</td>${S.asoschi ? `<td class="hide-m small">${S.cost[p.id] ? som(S.cost[p.id]) : "—"}</td>` : ""}<td class="hide-m">${p.stock === null ? "cheksiz" : p.stock}</td>
             <td>${p.active ? `<span class="tag ok">Sotuvda</span>` : `<span class="tag gray">Yashirin</span>`}</td>
             <td style="text-align:right"><button class="btn sm" data-edit="${p.id}">Tahrirlash</button></td></tr>`).join("")}</tbody></table>`}</div>`;
+    } else if (S.sub === "bonus") {
+      const q = S.quota || { limit: 0, used: 0, left: 0 };
+      body = `<div class="wallet" style="grid-template-columns:1.4fr 1fr 1fr">
+          <div class="main">${coin("bgc")}<div class="small" style="opacity:.9">${q.no ? q.no + "-bosqichda berishingiz mumkin" : "Bonus limiti"}</div><div class="big">${coin("coin")}${fmt(q.left)}</div>
+            <div class="small" style="opacity:.9;margin-top:6px">Limit: ${fmt(q.limit)} koin · berildi: ${fmt(q.used)}</div></div>
+          <div class="mini"><span class="muted small">Bir martada</span><b>5 yoki 10</b></div>
+          <div class="mini"><span class="muted small">Kimga</span><b style="font-size:16px">O'z bo'limingiz xodimlariga</b></div></div>
+        <div class="card"><h3 style="margin:0 0 10px">Xodimlaringiz</h3>${!S.staff.length ? `<div class="empty">Xodim topilmadi</div>` :
+        `<table><tbody>${S.staff.map(p => { const b = S.balances.find(x => x.user_id === p.id) || {}; return `<tr><td><b>${esc(p.full_name)}</b><div class="small muted">Balans: ${fmt(b.balance || 0)} koin</div></td>
+          <td style="text-align:right;white-space:nowrap"><button class="btn sm gold" data-bon="${p.id}" data-n="5" ${q.left >= 5 ? "" : "disabled"}>+5</button> <button class="btn sm gold" data-bon="${p.id}" data-n="10" ${q.left >= 10 ? "" : "disabled"}>+10</button></td></tr>`; }).join("")}</tbody></table>`}
+        <p class="small muted" style="margin:10px 0 0">Ishlatilmagan bonus keyingi bosqichga o'tmaydi. Xodimga bot orqali xabar boradi.</p></div>`;
+    } else if (S.sub === "moliya") {
+      const st = S.stats || {}; const MO = m => { const d = new Date(m + "T12:00:00"); return OY[d.getMonth()] + " " + d.getFullYear(); };
+      body = `${S.due.map(m => `<div class="rules" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">💰 <span><b>${MO(m)}</b> uchun 600 000 so'm kassaga qo'shildimi?</span><span class="spacer"></span>
+          <button class="btn ok sm" data-cash="${m}">Ha, qo'shildi</button></div>`).join("")}
+        <div class="wallet">
+          <div class="main" style="background:linear-gradient(135deg,#1aa260,#0f7a47);box-shadow:0 8px 24px rgba(16,122,71,.3)"><div class="small" style="opacity:.9">Kassada mavjud</div><div class="big">${fmt(st.cash || 0)} <span style="font-size:20px">so'm</span></div>
+            <div class="small" style="opacity:.9;margin-top:6px">Sovg'alarga sarflangan: ${som(st.spent_som || 0)}</div></div>
+          <div class="mini"><span class="muted small">Xodimlardagi koin</span><b>${fmt(st.coins || 0)}</b><span class="small muted">jami berilgan ${fmt(st.coins_given || 0)} · sarflangan ${fmt(st.coins_spent || 0)}</span></div>
+          <div class="mini"><span class="muted small">1 koin ≈</span><b>${st.som_per_coin ? som(st.som_per_coin) : "—"}</b><span class="small muted">tasdiqlangan xaridlar bo'yicha</span></div>
+        </div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin-bottom:16px">
+          <div class="card"><span class="muted small">Narxlar oralig'i (koin)</span><div style="font-size:20px;font-weight:800">${st.pmin ? fmt(st.pmin) + " – " + fmt(st.pmax) : "—"}</div></div>
+          <div class="card"><span class="muted small">Haqiqiy narx oralig'i</span><div style="font-size:20px;font-weight:800">${st.cmin ? fmt(st.cmin) + " – " + som(st.cmax) : "—"}</div></div>
+          <div class="card"><span class="muted small">Band koinlar (kutilayotgan)</span><div style="font-size:20px;font-weight:800">${fmt(st.hold || 0)}</div></div>
+        </div>
+        <div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 10px">🔥 Eng ommabop mahsulotlar</h3>${!(st.top || []).length ? `<div class="empty">Hali buyurtma yo'q</div>` :
+          `<table><tbody>${st.top.map((t, i) => `<tr><td style="width:30px"><b>${i + 1}</b></td><td><span class="tag gray">${esc(t.code || "")}</span> ${esc(t.name)}</td><td style="text-align:right"><b>${t.n}</b> ta</td></tr>`).join("")}</tbody></table>`}</div>
+        <div class="card"><div class="row" style="margin-bottom:8px"><h3 style="margin:0">Kassa tarixi</h3><span class="spacer"></span><button class="btn sm" data-cashadd="1">+ Kirim / chiqim</button></div>
+          ${!S.cash.length ? `<div class="empty">Hali yozuv yo'q</div>` : `<table><thead><tr><th>Sana</th><th>Izoh</th><th style="text-align:right">Summa</th></tr></thead><tbody>
+          ${S.cash.map(c => `<tr><td class="small">${fdt(c.created_at)}</td><td>${esc(c.note || c.kind)}</td><td style="text-align:right" class="amt ${c.amount >= 0 ? "plus" : "minus"}">${c.amount >= 0 ? "+" : "−"}${som(Math.abs(c.amount))}</td></tr>`).join("")}</tbody></table>`}</div>`;
     } else {
       const tot = S.balances.reduce((s, b) => s + b.balance, 0);
       body = `<div class="card"><div class="row" style="margin-bottom:8px"><h3 style="margin:0">Xodimlar balansi</h3><span class="spacer"></span><span class="muted small">Jami muomalada: <b>${fmt(tot)}</b> koin</span></div>
@@ -354,6 +402,8 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--brand-soft)
     const m = modal(id === "new" ? "Yangi mahsulot" : "Mahsulotni tahrirlash", `
       <img class="prev" id="pi" src="${esc(p.image_url || "")}" alt="" style="${p.image_url ? "" : "display:none"}">
       <label class="f">Rasm<input id="pf" type="file" accept="image/*"></label>
+      <div class="row" style="gap:12px"><label class="f" style="flex:1">Kodi (bo'sh — avtomatik)<input id="pc" data-noalif value="${esc(p.code || "")}" maxlength="20" placeholder="KM-001"></label>
+        ${S.asoschi ? `<label class="f" style="flex:1">Haqiqiy narxi (so'm) · faqat sizga<input id="pk" type="number" min="0" value="${esc(S.cost[p.id] || "")}"></label>` : ""}</div>
       <label class="f">Nomi<input id="pn" value="${esc(p.name)}" maxlength="80" placeholder="Masalan: Registon termokrujkasi"></label>
       <label class="f">Qisqa tavsif<textarea id="pd" rows="2" maxlength="300" placeholder="Rangi, hajmi va h.k.">${esc(p.description || "")}</textarea></label>
       <div class="row" style="gap:12px">
@@ -374,10 +424,66 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--brand-soft)
         if (blob) { const path = `mahsulot/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
           chk(await sb.storage.from("koin").upload(path, blob, { contentType: "image/jpeg", upsert: false }));
           row.image_url = sb.storage.from("koin").getPublicUrl(path).data.publicUrl; }
-        if (id === "new") chk(await sb.from("koin_products").insert(row)); else chk(await sb.from("koin_products").update(row).eq("id", +id));
+        row.code = ($("#pc", m.el).value || "").trim() || null;
+        let pid = +id;
+        if (id === "new") { const ins = chk(await sb.from("koin_products").insert(row).select("id").single()); pid = ins.id; } else chk(await sb.from("koin_products").update(row).eq("id", +id));
+        if (S.asoschi && $("#pk", m.el)) { const kv = $("#pk", m.el).value; if (kv !== "") chk(await sb.from("koin_product_cost").upsert({ product_id: pid, cost_som: Math.max(0, Math.round(+kv)), updated_at: new Date().toISOString() })); }
         m.close(); toast("Saqlandi"); await refresh();
       } catch (e) { fail(errMsg(e)); }
     };
+  }
+
+  function openProd(id) {
+    const p = prodOf(id); const free = S.bal ? S.bal.free : 0; const left = p.stock === null ? null : p.stock;
+    const can = S.member && p.active && free >= p.price && (left === null || left > 0);
+    const cm = cmOf(id);
+    const m = modal(`<span class="tag gray" style="margin-right:8px">${esc(p.code || "")}</span>${esc(p.name)}`, `
+      ${p.image_url ? `<img class="prev" src="${esc(p.image_url)}" alt="">` : ""}
+      ${p.description ? `<div>${esc(p.description)}</div>` : ""}
+      <div class="row"><span class="price">${coin("coin")}${fmt(p.price)}</span><span class="spacer"></span>${left === null ? "" : left > 0 ? `<span class="tag">${left} ta qoldi</span>` : `<span class="tag bad">Tugagan</span>`}</div>
+      <div style="border-top:1px solid var(--line);padding-top:12px"><b>💬 Izohlar (${cm.length})</b>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;max-height:260px;overflow:auto">${cm.length ? cm.map(c => `<div style="background:#f6f8fb;border-radius:10px;padding:8px 10px">
+          <div class="small"><b>${esc(S.names[c.user_id] || "Xodim")}</b> <span class="muted">· ${fdt(c.created_at)}</span>${c.user_id === S.me.id || S.asoschi ? ` <a href="javascript:void 0" class="small" data-cdel="${c.id}" style="color:var(--bad)">o'chirish</a>` : ""}</div>
+          <div style="white-space:pre-wrap">${esc(c.body)}</div></div>`).join("") : `<div class="small muted">Hali izoh yo'q — birinchi bo'lib yozing.</div>`}</div>
+        <div class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="cb" maxlength="600" placeholder="Izoh yozing…"><button class="btn primary" id="cs">Yuborish</button></div></div>`,
+      `<button class="btn" data-x>Yopish</button>${S.member ? `<button class="btn ${can ? "gold" : ""}" id="cbuy" ${can ? "" : "disabled"}>${can ? "Olish" : left === 0 ? "Tugagan" : `Yana ${fmt(Math.max(0, p.price - free))} koin kerak`}</button>` : ""}`);
+    const send = async () => { const raw = $("#cb", m.el).value.trim(); if (!raw) return; $("#cs", m.el).disabled = true;
+      const r = await sb.from("koin_comments").insert({ product_id: id, body: raw }); if (r.error) { toast(errMsg(r.error)); $("#cs", m.el).disabled = false; return; }
+      await refresh(); openProd(id); };
+    $("#cs", m.el).onclick = send; $("#cb", m.el).onkeydown = e => { if (e.key === "Enter") send(); };
+    m.el.querySelectorAll("[data-cdel]").forEach(a => a.onclick = async () => { await sb.from("koin_comments").delete().eq("id", +a.dataset.cdel); await refresh(); openProd(id); });
+    if ($("#cbuy", m.el)) $("#cbuy", m.el).onclick = () => { m.close(); buy(id); };
+  }
+
+  function giveBonus(uid, n) {
+    const p = S.staff.find(x => x.id === uid) || {};
+    const m = modal(`+${n} koin bonus`, `<div><b>${esc(p.full_name || "")}</b> ga ${n} koin bonus berasiz.</div>
+      <label class="f">Sabab (xodimga yuboriladi)<textarea id="bn" rows="2" placeholder="Masalan: tashabbus uchun, qo'shimcha dars ko'rgani uchun"></textarea></label><div id="bx"></div>`,
+      `<button class="btn" data-x>Bekor</button><button class="btn gold" id="bk">Bonus berish</button>`);
+    $("#bk", m.el).onclick = async () => { const note = $("#bn", m.el).value.trim(); if (!note) { $("#bx", m.el).innerHTML = `<div class="err">${esc(yA("Sababini yozing"))}</div>`; return; }
+      $("#bk", m.el).disabled = true; const r = await sb.rpc("koin_ceo_bonus", { p_user: uid, p_amount: n, p_note: note });
+      if (r.error) { $("#bx", m.el).innerHTML = `<div class="err">${esc(yA(errMsg(r.error)))}</div>`; $("#bk", m.el).disabled = false; return; }
+      m.close(); toast(`${n} koin bonus berildi`); await refresh(); };
+  }
+
+  function cashConfirm(month) {
+    const d = new Date(month + "T12:00:00"); const nm = OY[d.getMonth()] + " " + d.getFullYear();
+    const m = modal("Oylik mablag'", `<div>${esc(yA(nm))} uchun kassaga qo'shilgan summa:</div><label class="f">Summa (so'm)<input id="cm" type="number" value="600000" min="1"></label><div id="cx"></div>`,
+      `<button class="btn" data-x>Keyinroq</button><button class="btn ok" id="ck2">Ha, qo'shildi</button>`);
+    $("#ck2", m.el).onclick = async () => { $("#ck2", m.el).disabled = true; const r = await sb.rpc("koin_cash_confirm", { p_month: month, p_amount: Math.round(+$("#cm", m.el).value || 600000) });
+      if (r.error) { $("#cx", m.el).innerHTML = `<div class="err">${esc(yA(errMsg(r.error)))}</div>`; $("#ck2", m.el).disabled = false; return; }
+      m.close(); toast("Kassaga qo'shildi"); await refresh(); };
+  }
+
+  function cashAdd() {
+    const m = modal("Kassa: kirim yoki chiqim", `<label class="f">Summa (so'm) — chiqim bo'lsa minus bilan: -150000<input id="ca" type="number"></label>
+      <label class="f">Izoh<textarea id="cn" rows="2" placeholder="Masalan: sovg'alar xaridi, qo'shimcha mablag'"></textarea></label><div id="cy"></div>`,
+      `<button class="btn" data-x>Bekor</button><button class="btn primary" id="cv">Saqlash</button>`);
+    $("#cv", m.el).onclick = async () => { const a = Math.round(+$("#ca", m.el).value), n = $("#cn", m.el).value.trim();
+      if (!a || !n) { $("#cy", m.el).innerHTML = `<div class="err">${esc(yA("Summa va izohni yozing"))}</div>`; return; }
+      $("#cv", m.el).disabled = true; const r = await sb.rpc("koin_cash_add", { p_amount: a, p_note: n });
+      if (r.error) { $("#cy", m.el).innerHTML = `<div class="err">${esc(yA(errMsg(r.error)))}</div>`; $("#cv", m.el).disabled = false; return; }
+      m.close(); toast("Saqlandi"); await refresh(); };
   }
 
   function decide(id, st) {
@@ -410,7 +516,12 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--brand-soft)
   }
 
   document.addEventListener("click", async e => {
-    const t = e.target.closest("[data-buy],[data-cancel],[data-edit],[data-dec],[data-sub],[data-adj]"); if (!t) return;
+    const t = e.target.closest("[data-buy],[data-cancel],[data-edit],[data-dec],[data-sub],[data-adj],[data-open],[data-bon],[data-cash],[data-cashadd]"); if (!t) return;
+    if (t.closest(".modal-bg") && (t.dataset.open)) return;
+    if (t.dataset.open) return openProd(+t.dataset.open);
+    if (t.dataset.bon) return giveBonus(t.dataset.bon, +t.dataset.n);
+    if (t.dataset.cash) return cashConfirm(t.dataset.cash);
+    if (t.dataset.cashadd) return cashAdd();
     if (t.dataset.sub && t.tagName === "BUTTON") { S.sub = t.dataset.sub; return render(); }
     if (t.dataset.sub) { S.sub = t.dataset.sub; }
     if (t.dataset.buy) return buy(+t.dataset.buy);
