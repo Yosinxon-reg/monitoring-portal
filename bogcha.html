@@ -85,7 +85,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#fafdf9}
   const toast = t => { const el = document.createElement("div"); el.className = "toast"; el.textContent = yA(t); document.body.appendChild(el); setTimeout(() => el.remove(), 3200); };
   const errMsg = e => { const m = (e && (e.message || e.error_description)) || String(e); return /Failed to fetch|NetworkError/i.test(m) ? "Internet bilan aloqa yo'q. Qayta urinib ko'ring." : m; };
   const chk = r => { if (r.error) throw r.error; return r.data; };
-  const PLAN = 5, MIN_RANK = 4;
+  const PLAN = 4, MIN_RANK = 4;
 
   const S = { me: null, role: null, tab: "baho", rub: [], rubric: null, teachers: [], evals: [], pub: [], names: {}, month: mStart(today()), form: null, edit: null, rfil: "" };
   const loginToEmail = v => { v = String(v || "").trim(); if (v.includes("@")) return v.toLowerCase(); let d = v.replace(/\D/g, ""); if (d.length === 9) d = "998" + d; return d + "@" + LOGIN_DOMAIN; };
