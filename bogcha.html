@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Registon Pre-school — tarbiyachilarni baholash</title>
+<meta name="theme-color" content="#14622f">
+<style>
+:root{--b:#2e9e4f;--bd:#14622f;--g:#f5b82e;--ok:#2e9e4f;--bad:#e0574f;--mut:#667a6d;--bg:#f2f8f1;--line:#dcebdc;--soft:#e8f5e9;--ink:#1d2b22}
+*{box-sizing:border-box;min-width:0}body{margin:0;font:16px/1.5 Inter,system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:var(--bd)}button{font:inherit}
+.top{background:linear-gradient(120deg,var(--bd),var(--b));color:#fff;padding:16px 16px 58px;position:relative;overflow:hidden}
+.top:after{content:'';position:absolute;right:-50px;top:-60px;width:230px;height:230px;border-radius:50%;background:rgba(255,255,255,.08)}
+.top-in{max-width:1000px;margin:0 auto;display:flex;align-items:center;gap:12px;position:relative;z-index:1;flex-wrap:wrap}
+.logo{font-weight:800;font-size:19px;display:flex;gap:10px;align-items:center}.logo small{display:block;font-weight:500;font-size:12.5px;opacity:.85}
+.sp{flex:1}.who{font-size:13px;text-align:right;opacity:.95}.who b{display:block;font-size:14px}
+.tabs{max-width:1000px;margin:12px auto 0;display:flex;gap:6px;flex-wrap:wrap;position:relative;z-index:1}
+.tabs button{border:0;border-radius:999px;padding:9px 15px;font-weight:700;background:rgba(255,255,255,.18);color:#fff;cursor:pointer;min-height:42px}
+.tabs button.on{background:#fff;color:var(--bd)}
+.wrap{max-width:1000px;margin:-40px auto 40px;padding:0 12px;position:relative;z-index:2}
+.card{background:#fff;border-radius:20px;box-shadow:0 2px 10px rgba(20,98,47,.07);padding:16px 18px;margin-bottom:14px}
+h2{margin:0 0 6px;font-size:19px}h3{margin:0 0 8px;font-size:16.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+label.f{display:block;font-size:12.5px;color:var(--mut)}label.f>input,label.f>select,label.f>textarea{margin-top:4px}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--b);outline-offset:1px}
+textarea{min-height:72px;resize:vertical}
+.btn{min-height:44px;background:var(--b);color:#fff;border:0;border-radius:12px;padding:10px 16px;font-weight:700;cursor:pointer}
+.btn.ghost{background:var(--soft);color:var(--bd)}.btn.red{background:#fdecea;color:var(--bad)}.btn.sm{min-height:34px;padding:6px 11px;font-size:14px}
+.btn:disabled{opacity:.55;cursor:default}
+.muted{color:var(--mut)}.small{font-size:13px}
+.sec{border:1px solid var(--line);border-radius:16px;margin-bottom:12px;overflow:hidden;background:#fff}
+.sec-h{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--soft)}.sec-h b{flex:1}.sec-h .sc{font-weight:800;color:var(--bd);white-space:nowrap}
+.sec-b{padding:4px 14px 12px}
+.it{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line)}.it:last-of-type{border-bottom:0}
+.it .t{flex:1}.it .mx{font-size:12px;color:var(--mut);white-space:nowrap}
+.seg{display:flex;gap:4px}.seg button{min-width:48px;min-height:44px;padding:8px 10px;font-size:16px;border:1px solid var(--line);background:#fff;border-radius:10px;font-weight:700;cursor:pointer;color:#33453a}
+.seg button.on{background:var(--b);border-color:var(--b);color:#fff}.seg button.z.on{background:var(--bad);border-color:var(--bad)}
+.rule{font-size:13px;color:#4a5a50;background:#fafdf9;border-left:3px solid var(--b);padding:8px 10px;border-radius:6px;margin-top:8px}.rule.ex{border-left-color:var(--g)}
+.tot{position:sticky;bottom:10px;display:flex;align-items:center;gap:14px;background:#fff;border-radius:18px;box-shadow:0 6px 24px rgba(20,98,47,.2);padding:12px 16px;z-index:5;flex-wrap:wrap}
+.tot .big{font-size:28px;font-weight:800;color:var(--bd);line-height:1}.bar{flex:1;height:10px;background:var(--soft);border-radius:6px;overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:var(--b)}
+.badge{background:linear-gradient(120deg,#ffd35a,#f5b82e);color:#5a3d00;font-weight:800;padding:5px 10px;border-radius:999px;white-space:nowrap;font-size:13.5px}
+.pill{font-size:12.5px;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--bd);font-weight:700;white-space:nowrap}.pill.gray{background:#eef1ef;color:#5d6b62}.pill.red{background:#fdecea;color:var(--bad)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.kpi div{background:var(--soft);border-radius:16px;padding:12px}.kpi b{display:block;font-size:24px;color:var(--bd);line-height:1.2}
+table{width:100%;border-collapse:collapse;font-size:14.5px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}th{font-size:12.5px;color:var(--mut);font-weight:600}
+tr.click{cursor:pointer}tr.click:hover td{background:#fafdf9}
+.scroll{overflow-x:auto}
+.medal{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;font-weight:800;background:var(--soft);color:var(--bd);font-size:14px}
+.m1{background:#ffd35a;color:#5a3d00}.m2{background:#dfe6ea;color:#40505a}.m3{background:#f0c49b;color:#6b3a10}
+.err{background:#fdecea;color:#a3302a;border-radius:12px;padding:10px 12px;margin:8px 0}
+.okm{background:var(--soft);color:var(--bd);border-radius:12px;padding:10px 12px;margin:8px 0}
+.login{min-height:100vh;display:grid;place-items:center;padding:16px;background:linear-gradient(160deg,var(--bd),var(--b))}.login .card{width:min(420px,100%)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--bd);color:#fff;padding:11px 16px;border-radius:12px;z-index:99;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.ed-it{display:grid;grid-template-columns:1fr 84px 40px;gap:6px;margin-bottom:6px}.ed-sec{border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hb{display:flex;align-items:flex-end;gap:8px;height:110px;margin-top:20px}.hb i{flex:1;background:var(--b);border-radius:8px 8px 0 0;position:relative;font-style:normal}.hb i span{position:absolute;top:-19px;left:0;right:0;text-align:center;font-size:12px;color:var(--bd);font-weight:700}
+.lb{display:flex;gap:8px;font-size:12px;color:var(--mut)}.lb span{flex:1;text-align:center}
+@media(max-width:600px){.it{flex-wrap:wrap}.seg{width:100%}.seg button{flex:1}.who{display:none}.hide-m{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<div id="app"><div class="login"><div class="card" style="text-align:center">🌱 Yuklanmoqda…</div></div></div>
+<script src="lib-supabase.js"></script>
+<script>
+(function () {
+  "use strict";
+  const SUPABASE_URL = "https://cxtexseofcwnhwjwrqzq.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_nvocuXbp5uIncU1OqFwsRA_sfgoJQW3";
+  const LOGIN_DOMAIN = "xodim.registon.uz";
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // yangi o'zbek alifbosi (portaldagi kabi)
+  const EXC = new Set(["chat", "chrome", "shop", "check", "school", "push", "flash", "search", "pre-school"]);
+  const OG = { o: "ö", O: "Ö", g: "ğ", G: "Ğ" };
+  const word = w => !/[oOgGsScC]/.test(w) || EXC.has(w.replace(/['‘’ʻ`´ʼ]/g, "").toLowerCase()) ? w
+    : w.replace(/([oOgG])['‘’ʻ`´ʼ](?=[A-Za-z])/g, (m, c) => OG[c]).replace(/S[hH]/g, "Ş").replace(/s[hH]/g, "ş").replace(/C[hH]/g, "Ç").replace(/c[hH]/g, "ç");
+  const yA = s => typeof s !== "string" ? s : s.split(/(\s+)/).map(ch => !ch.trim() || /@|:\/\/|\.(uz|com|png|jpe?g)\b/i.test(ch) ? ch : ch.replace(/[A-Za-z'‘’ʻ`´ʼ]+/g, word)).join("");
+  const alif = h => String(h).split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]*>)/i).map((p, i) => i % 2 ? p : yA(p)).join("");
+
+  const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const n1 = v => String(Math.round((+v || 0) * 10) / 10).replace(".", ",");
+  const OY = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
+  const pad = n => String(n).padStart(2, "0");
+  const today = () => { const d = new Date(Date.now() + (5 * 60 + new Date().getTimezoneOffset()) * 60000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const mStart = d => d.slice(0, 7) + "-01";
+  const mName = m => { const [y, mm] = m.split("-"); return `${OY[+mm - 1]} ${y}`; };
+  const fD = d => { const [y, m, dd] = d.split("-"); return `${+dd}-${OY[+m - 1]}`; };
+  const toast = t => { const el = document.createElement("div"); el.className = "toast"; el.textContent = yA(t); document.body.appendChild(el); setTimeout(() => el.remove(), 3200); };
+  const errMsg = e => { const m = (e && (e.message || e.error_description)) || String(e); return /Failed to fetch|NetworkError/i.test(m) ? "Internet bilan aloqa yo'q. Qayta urinib ko'ring." : m; };
+  const chk = r => { if (r.error) throw r.error; return r.data; };
+  const PLAN = 5, MIN_RANK = 4;
+
+  const S = { me: null, role: null, tab: "baho", rub: [], rubric: null, teachers: [], evals: [], pub: [], names: {}, month: mStart(today()), form: null, edit: null, rfil: "" };
+  const loginToEmail = v => { v = String(v || "").trim(); if (v.includes("@")) return v.toLowerCase(); let d = v.replace(/\D/g, ""); if (d.length === 9) d = "998" + d; return d + "@" + LOGIN_DOMAIN; };
+
+  // ---------------- kirish
+  function drawLogin(msg) {
+    $("#app").innerHTML = alif(`<div class="login"><div class="card">
+      <div style="text-align:center;font-size:40px">🌱</div>
+      <h2 style="text-align:center">Registon Pre-school</h2>
+      <p class="small muted" style="text-align:center;margin:0 0 10px">Tarbiyachilarni baholash tizimi. Monitoring portalidagi telefon raqam va parolingiz bilan kiring.</p>
+      ${msg ? `<div class="err">${esc(msg)}</div>` : ""}
+      <form id="lf" style="display:flex;flex-direction:column;gap:12px">
+        <label class="f">Telefon raqam<input id="lp" inputmode="tel" placeholder="99 123 45 67" autocomplete="username" required></label>
+        <label class="f">Parol<input id="lw" type="password" autocomplete="current-password" required></label>
+        <button class="btn" id="lb">Kirish</button>
+      </form></div></div>`);
+    $("#lf").onsubmit = async e => {
+      e.preventDefault(); $("#lb").disabled = true;
+      const r = await sb.auth.signInWithPassword({ email: loginToEmail($("#lp").value), password: $("#lw").value });
+      if (r.error) return drawLogin(/invalid/i.test(r.error.message) ? "Telefon raqam yoki parol noto'g'ri" : errMsg(r.error));
+      boot();
+    };
+  }
+
+  // ---------------- ma'lumotlar
+  async function loadAll() {
+    const r = await Promise.all([
+      sb.from("bog_rubric").select("*").order("version", { ascending: false }),
+      sb.from("teachers").select("id,full_name,filial,subject,status").eq("subject", "Bog'cha").neq("status", "arxiv").order("full_name"),
+      sb.from("bog_eval").select("*").order("day", { ascending: false }).limit(5000),
+      sb.from("bog_publish").select("*"),
+      sb.from("profiles").select("id,full_name").limit(500),
+    ]);
+    S.rub = chk(r[0]) || []; S.rubric = S.rub.find(x => x.active) || S.rub[0] || null;
+    S.teachers = chk(r[1]) || []; S.evals = chk(r[2]) || []; S.pub = (r[3].data || []).map(x => x.month);
+    S.names = {}; (r[4].data || []).forEach(p => S.names[p.id] = p.full_name);
+    // baholangan, lekin ro'yxatda yo'q (arxiv) tarbiyachilarni nomi uchun
+    const miss = [...new Set(S.evals.map(e => e.teacher_id))].filter(id => !S.teachers.some(t => t.id === id));
+    if (miss.length) { const q = await sb.from("teachers").select("id,full_name,filial,subject,status").in("id", miss); (q.data || []).forEach(t => S.teachers.push({ ...t, gone: true })); }
+  }
+  const tOf = id => S.teachers.find(t => t.id === id) || { full_name: "—", filial: "" };
+  const filials = () => [...new Set(S.teachers.filter(t => !t.gone).map(t => t.filial).filter(Boolean))].sort();
+  const monthEvals = m => S.evals.filter(e => e.day.slice(0, 7) === m.slice(0, 7));
+  const isKun = e => +e.total >= +e.max;
+  const s30 = (tot, mx) => mx ? tot / mx * 30 : 0;
+
+  // oy natijalari: filial → tarbiyachilar (o'rtacha 30 ballik shkalada)
+  function results(m) {
+    const ev = monthEvals(m), by = {};
+    ev.forEach(e => { const k = e.teacher_id; (by[k] = by[k] || { t: tOf(k), id: k, n: 0, tot: 0, mx: 0, kun: 0, list: [] }); const x = by[k]; x.n++; x.tot += +e.total; x.mx += +e.max; x.kun += isKun(e) ? 1 : 0; x.list.push(e); });
+    S.teachers.filter(t => !t.gone).forEach(t => { if (!by[t.id]) by[t.id] = { t, id: t.id, n: 0, tot: 0, mx: 0, kun: 0, list: [] }; });
+    const rows = Object.values(by).map(x => ({ ...x, avg: x.mx ? s30(x.tot, x.mx) : null, last: x.list.length ? x.list.map(e => e.day).sort().pop() : "" }));
+    const out = {};
+    rows.forEach(x => { const f = x.t.filial || (x.list[0] && x.list[0].filial) || "—"; (out[f] = out[f] || []).push(x); });
+    Object.values(out).forEach(a => {
+      a.sort((p, q) => (q.n >= MIN_RANK) - (p.n >= MIN_RANK) || (q.avg ?? -1) - (p.avg ?? -1) || q.n - p.n || (q.last > p.last ? 1 : -1));
+      let r = 0; a.forEach(x => { x.rank = x.n >= MIN_RANK && x.avg != null ? ++r : null; });
+    });
+    return { ev, out };
+  }
+
+  // ---------------- ko'rinish
+  function shell(body) {
+    const tabs = [];
+    if (S.role === "baholovchi") tabs.push(["baho", "✍️ Baholash"], ["baholar", "📋 Baholarim"]);
+    else tabs.push(["baholar", "📋 Baholar"]);
+    tabs.push(["natija", "🏆 Natijalar"]);
+    if (S.role === "baholovchi") tabs.push(["krit", "⚙️ Kriteriyalar"]);
+    $("#app").innerHTML = alif(`<header class="top"><div class="top-in">
+        <div class="logo"><span style="font-size:28px">🌱</span><div>Registon Pre-school<small>Tarbiyachilarni baholash · videomonitoring</small></div></div>
+        <span class="sp"></span><div class="who"><b>${esc(S.me.full_name)}</b>${S.role === "baholovchi" ? "Baholovchi" : "Rahbariyat"}</div>
+        <button class="btn sm ghost" id="out" title="Chiqish">Chiqish</button></div>
+      <div class="tabs">${tabs.map(t => `<button data-tab="${t[0]}" class="${S.tab === t[0] ? "on" : ""}">${t[1]}</button>`).join("")}</div></header>
+      <div class="wrap">${body}</div>`);
+    $$("[data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); scrollTo(0, 0); });
+    $("#out").onclick = async () => { await sb.auth.signOut(); drawLogin(); };
+  }
+  function render() {
+    if (S.role !== "baholovchi" && (S.tab === "baho" || S.tab === "krit")) S.tab = "natija";
+    if (S.tab === "baho") return viewBaho();
+    if (S.tab === "baholar") return viewList();
+    if (S.tab === "natija") return viewRes();
+    if (S.tab === "krit") return viewKrit();
+  }
+  const monthSel = (id) => { const ms = [...new Set([mStart(today()), ...S.evals.map(e => mStart(e.day))])].sort().reverse();
+    return `<select id="${id}" style="width:auto">${ms.map(m => `<option value="${m}" ${m === S.month ? "selected" : ""}>${mName(m)}</option>`).join("")}</select>`; };
+
+  // ---------- Baholash varaqasi
+  function rubOf(id) { return S.rub.find(r => r.id === id) || S.rubric; }
+  function viewBaho() {
+    if (!S.rubric) return shell(`<div class="card">Kriteriyalar topilmadi.</div>`);
+    const f = S.form || (S.form = { id: null, teacher_id: "", day: today(), guruh: "", tili: "O'zbek", mavzu: "", video: "", scores: {}, istisno: false, advice: "", note: "", rubric_id: S.rubric.id, fil: S.rfil || "" });
+    const rb = rubOf(f.rubric_id), items = rb.items;
+    const fl = filials(); if (!f.fil) f.fil = (f.teacher_id && tOf(f.teacher_id).filial) || fl[0] || "";
+    const cm = monthEvals(mStart(f.day || today()));
+    const cnt = id => cm.filter(e => e.teacher_id === id && e.id !== f.id).length;
+    const tl = S.teachers.filter(t => !t.gone && t.filial === f.fil);
+    const steps = m => { const a = []; for (let v = 0; v <= m + 1e-9; v += 0.5) a.push(Math.round(v * 2) / 2); return a; };
+    shell(`${f.id ? `<div class="okm">✏️ Bahoni tahrirlayapsiz: <b>${esc(tOf(f.teacher_id).full_name)}</b>, ${fD(f.day)}. <a href="javascript:void 0" id="cancel">Bekor qilish</a></div>` : ""}
+      <div class="card"><div class="grid">
+        <label class="f">Filial<select id="ffil">${fl.map(x => `<option value="${esc(x)}" ${x === f.fil ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>
+        <label class="f">Tarbiyachi<select id="ft"><option value="">— tanlang —</option>${tl.map(t => { const c = cnt(t.id); return `<option value="${t.id}" ${t.id === f.teacher_id ? "selected" : ""}>${esc(t.full_name)} — ${c}/${PLAN}${c >= PLAN ? " ✓" : ""}</option>`; }).join("")}</select></label>
+        <label class="f">Mashg'ulot sanasi<input type="date" id="fd" value="${esc(f.day)}" max="${today()}"></label>
+        <label class="f">Guruh<input id="fg" value="${esc(f.guruh)}" placeholder="Masalan: Kichik guruh (3–4 yosh)"></label>
+        <label class="f">Guruh tili<select id="fl">${["O'zbek", "Rus", "Ikki tilli"].map(x => `<option value="${x}" ${x === f.tili ? "selected" : ""}>${x}</option>`).join("")}</select></label>
+        <label class="f">Videoyozuv (vaqt, kamera)<input id="fv" value="${esc(f.video)}" placeholder="Masalan: 09:30–10:00, 2-kamera"></label>
+      </div><label class="f" style="margin-top:10px">Mashg'ulot mavzusi<input id="fm" value="${esc(f.mavzu)}" placeholder="Masalan: Kuz fasli"></label>
+      <p class="small muted" style="margin:10px 0 0">Har bir tarbiyachi oyiga <b>${PLAN} marta</b> baholanadi; bir kunda 1 marta. Ro'yxatda — shu oy necha marta baholangani.${rb.id !== S.rubric.id ? ` <b>Bu baho ${rb.version}-versiya kriteriyalarida.</b>` : ""}</p></div>
+      ${items.map((s, i) => { const ss = s.it.reduce((a, it, j) => a + (f.scores[i + "-" + j] ?? 0), 0), done = s.it.every((_, j) => f.scores[i + "-" + j] != null);
+        return `<div class="sec"><div class="sec-h"><b>${esc(s.t)}</b><span class="sc" id="s${i}">${done ? n1(ss) : "—"} / ${n1(s.it.reduce((a, x) => a + +x[1], 0))}</span></div><div class="sec-b">
+        ${s.it.map((it, j) => `<div class="it"><div class="t">${j + 1}) ${esc(it[0])}</div><span class="mx">${n1(it[1])} ball</span><div class="seg">${steps(+it[1]).map(v => `<button type="button" class="${v === 0 ? "z" : ""} ${f.scores[i + "-" + j] === v ? "on" : ""}" data-k="${i}-${j}" data-v="${v}">${n1(v)}</button>`).join("")}</div></div>`).join("")}
+        ${s.q ? `<div class="rule"><b>Qoidasi:</b> ${esc(s.q)}</div>` : ""}${s.e ? `<div class="rule ex"><b>Istisnolar:</b> ${esc(s.e)}</div>` : ""}</div></div>`; }).join("")}
+      <div class="card"><label class="row small" style="gap:8px;margin-bottom:10px"><input type="checkbox" id="fi" style="width:auto" ${f.istisno ? "checked" : ""}> Bu mashg'ulotda istisno holati qo'llandi (izohda yozing)</label>
+        <label class="f">Tavsiya (tarbiyachi natija e'lon qilingach ko'radi)<textarea id="fa" placeholder="Nimasi yaxshi bo'ldi, nimani yaxshilash kerak…">${esc(f.advice)}</textarea></label>
+        <label class="f" style="margin-top:10px">Ichki izoh (faqat rahbariyat ko'radi)<textarea id="fn" style="min-height:50px">${esc(f.note)}</textarea></label></div>
+      <div class="tot"><div><div class="small muted">Jami</div><div class="big"><span id="sum">0</span><span style="font-size:16px;color:var(--mut)"> / ${n1(rb.max)}</span></div></div>
+        <div class="bar"><i id="bar" style="width:0"></i></div><span class="badge" id="kun" hidden>🏅 Kun tarbiyachisi</span>
+        <div style="text-align:right"><button class="btn" id="save">${f.id ? "O'zgarishni saqlash" : "Saqlash"}</button><div class="small" id="miss" style="color:var(--bad)"></div></div></div>`);
+    const sync = () => { f.fil = $("#ffil").value; f.teacher_id = $("#ft").value; f.day = $("#fd").value; f.guruh = $("#fg").value; f.tili = $("#fl").value; f.video = $("#fv").value; f.mavzu = $("#fm").value; f.istisno = $("#fi").checked; f.advice = $("#fa").value; f.note = $("#fn").value; };
+    const calc = () => { let t = 0, n = 0, all = 0; items.forEach((s, i) => { let ss = 0, c = 0; s.it.forEach((_, j) => { all++; const v = f.scores[i + "-" + j]; if (v != null) { ss += v; c++; } }); t += ss; n += c;
+        $("#s" + i).textContent = (c === s.it.length ? n1(ss) : c ? n1(ss) + "…" : "—") + " / " + n1(s.it.reduce((a, x) => a + +x[1], 0)); });
+      $("#sum").textContent = n1(t); $("#bar").style.width = (t / rb.max * 100) + "%"; $("#kun").hidden = !(n === all && t >= rb.max); $("#miss").textContent = n < all ? yA(`${all - n} ta band baholanmagan`) : ""; return { t, n, all }; };
+    calc();
+    $$("[data-k]").forEach(b => b.onclick = () => { f.scores[b.dataset.k] = +b.dataset.v; b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); calc(); });
+    $("#ffil").onchange = () => { sync(); f.teacher_id = ""; S.rfil = f.fil; viewBaho(); };
+    $("#fd").onchange = () => { sync(); viewBaho(); };
+    ["#ft", "#fg", "#fl", "#fv", "#fm", "#fi", "#fa", "#fn"].forEach(s => $(s).addEventListener("change", sync));
+    if ($("#cancel")) $("#cancel").onclick = () => { S.form = null; viewBaho(); };
+    $("#save").onclick = async () => {
+      sync(); const c = calc();
+      if (!f.teacher_id) return toast("Tarbiyachini tanlang");
+      if (c.n < c.all) return toast("Barcha bandlarni baholang");
+      $("#save").disabled = true;
+      try {
+        await chk(await sb.rpc("bog_save", { r: { id: f.id, teacher_id: f.teacher_id, day: f.day, guruh: f.guruh, tili: f.tili, mavzu: f.mavzu, video: f.video, scores: f.scores, istisno: f.istisno, advice: f.advice, note: f.note, rubric_id: f.rubric_id } }));
+        toast(`Saqlandi: ${tOf(f.teacher_id).full_name} — ${n1(c.t)} ball`);
+        const keep = { fil: f.fil, day: f.day }; await loadAll(); S.rfil = keep.fil; S.form = { id: null, teacher_id: "", day: keep.day, guruh: "", tili: "O'zbek", mavzu: "", video: "", scores: {}, istisno: false, advice: "", note: "", rubric_id: S.rubric.id, fil: keep.fil }; viewBaho(); scrollTo(0, 0);
+      } catch (e) { $("#save").disabled = false; toast(errMsg(e)); }
+    };
+  }
+
+  // ---------- Baholar ro'yxati
+  function viewList() {
+    const mine = S.role === "baholovchi";
+    const ev = monthEvals(S.month).filter(e => !mine || e.author_id === S.me.id || S.me.role === "asoschi");
+    shell(`<div class="card"><div class="row"><h2 style="flex:1;margin:0">${mine ? "Baholarim" : "Baholar"}</h2>${monthSel("lm")}</div>
+      <p class="small muted" style="margin:6px 0 10px">${ev.length} ta baho. ${mine ? "Qatorni bosing — ochiladi va tahrirlash mumkin." : "Qatorni bosing — batafsil."} «Portal» — eski tizimdan ko'chirilgan (faqat umumiy ball).</p>
+      <div class="scroll"><table><thead><tr><th>Sana</th><th>Tarbiyachi</th><th class="hide-m">Filial</th><th>Ball</th><th></th></tr></thead><tbody>
+      ${ev.map(e => `<tr class="click" data-e="${e.id}"><td>${fD(e.day)}</td><td>${esc(tOf(e.teacher_id).full_name)}</td><td class="hide-m">${esc(e.filial || tOf(e.teacher_id).filial)}</td>
+        <td><b>${n1(e.total)}</b><span class="muted">/${n1(e.max)}</span></td><td>${isKun(e) ? `<span class="badge">🏅 Kun</span>` : ""} ${e.src === "portal" ? `<span class="pill gray">Portal</span>` : ""}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">Bu oyda baho yo'q</td></tr>`}
+      </tbody></table></div></div>`);
+    $("#lm").onchange = e => { S.month = e.target.value; viewList(); };
+    $$("[data-e]").forEach(r => r.onclick = () => openEval(+r.dataset.e));
+  }
+  function openEval(id) {
+    const e = S.evals.find(x => x.id === id); if (!e) return;
+    const canEdit = S.role === "baholovchi" && e.src === "yangi" && (e.author_id === S.me.id || S.me.role === "asoschi");
+    const rb = rubOf(e.rubric_id);
+    const body = `<div class="card"><div class="row"><h2 style="flex:1;margin:0">${esc(tOf(e.teacher_id).full_name)}</h2><button class="btn sm ghost" id="back">← Orqaga</button></div>
+      <p class="muted small" style="margin:6px 0 12px">${fD(e.day)} · ${esc(e.filial || "")}${e.guruh ? " · " + esc(e.guruh) : ""}${e.tili ? " · " + esc(e.tili) : ""}${e.mavzu ? " · Mavzu: " + esc(e.mavzu) : ""}${e.video ? " · 🎥 " + esc(e.video) : ""} · Baholovchi: ${esc(S.names[e.author_id] || "—")}</p>
+      <div class="kpi"><div>Ball<b>${n1(e.total)} / ${n1(e.max)}</b></div>${isKun(e) ? `<div>Belgi<b>🏅 Kun tarbiyachisi</b></div>` : ""}</div>
+      ${e.scores && rb ? rb.items.map((s, i) => `<h3 style="margin-top:14px">${esc(s.t)} — ${n1(s.it.reduce((a, _, j) => a + (+e.scores[i + "-" + j] || 0), 0))}/${n1(s.it.reduce((a, x) => a + +x[1], 0))}</h3>
+        ${s.it.map((it, j) => { const v = +e.scores[i + "-" + j]; return `<div class="row small" style="padding:4px 0;border-bottom:1px dashed var(--line)"><span style="flex:1">${esc(it[0])}</span><span class="pill ${v < +it[1] ? "red" : ""}">${n1(v)}/${n1(it[1])}</span></div>`; }).join("")}`).join("")
+        : `<p class="small muted">Eski tizimdan ko'chirilgan baho — bandlar bo'yicha ball yo'q.</p>`}
+      ${e.istisno ? `<div class="okm">Istisno holati qo'llangan</div>` : ""}
+      ${e.advice ? `<h3 style="margin-top:14px">Tavsiya</h3><p style="white-space:pre-wrap;margin:0">${esc(e.advice)}</p>` : ""}
+      ${e.note ? `<h3 style="margin-top:14px">Ichki izoh</h3><p style="white-space:pre-wrap;margin:0">${esc(e.note)}</p>` : ""}
+      ${canEdit ? `<div class="row" style="margin-top:16px"><button class="btn" id="ed">✏️ Tahrirlash</button><button class="btn red" id="del">O'chirish</button></div>` : ""}</div>`;
+    shell(body);
+    $("#back").onclick = () => render();
+    if (canEdit) {
+      $("#ed").onclick = () => { S.form = { id: e.id, teacher_id: e.teacher_id, day: e.day, guruh: e.guruh || "", tili: e.tili || "O'zbek", mavzu: e.mavzu || "", video: e.video || "", scores: { ...(e.scores || {}) }, istisno: e.istisno, advice: e.advice || "", note: e.note || "", rubric_id: e.rubric_id || S.rubric.id, fil: tOf(e.teacher_id).filial }; S.tab = "baho"; render(); scrollTo(0, 0); };
+      let armed = false;
+      $("#del").onclick = async () => { if (!armed) { armed = true; $("#del").textContent = yA("Ha, o'chirilsin"); return; }
+        try { await chk(await sb.rpc("bog_delete", { eid: e.id })); toast("O'chirildi"); await loadAll(); render(); } catch (x) { toast(errMsg(x)); } };
+    }
+  }
+
+  // ---------- Natijalar
+  function viewRes() {
+    const R = results(S.month), ev = R.ev, pub = S.pub.includes(S.month), cur = S.month === mStart(today());
+    const kun = ev.filter(isKun), act = S.teachers.filter(t => !t.gone);
+    const avg = ev.length ? ev.reduce((a, e) => a + s30(+e.total, +e.max), 0) / ev.length : 0;
+    const behind = Object.values(R.out).flat().filter(x => !x.t.gone && x.n < MIN_RANK);
+    const fls = Object.keys(R.out).sort();
+    shell(`<div class="card"><div class="row"><h2 style="flex:1;margin:0">Natijalar — ${mName(S.month)}</h2>${monthSel("rm")}</div>
+      <p class="small muted" style="margin:6px 0 12px">${cur ? "Joriy oy, real time. " : ""}${pub ? "✅ E'lon qilingan — tarbiyachilar ko'radi." : "Hali e'lon qilinmagan — tarbiyachilar ko'rmaydi."}
+        Oy tarbiyachisi: har filialda 1–3-o'rin, kamida ${MIN_RANK} ta baho bo'lishi kerak. Kun tarbiyachisi — maksimal ball.</p>
+      <div class="kpi"><div>Baholar<b>${ev.length}</b><span class="small muted">reja: ${act.length * PLAN}</span></div><div>O'rtacha ball<b>${ev.length ? n1(avg) : "—"} / 30</b></div><div>Kun tarbiyachisi<b>${kun.length}</b><span class="small muted">${ev.length ? Math.round(kun.length / ev.length * 100) : 0}% baholarda</span></div><div>${MIN_RANK} tadan kam<b>${behind.length}</b><span class="small muted">tarbiyachi</span></div></div>
+      ${S.me.role === "asoschi" ? `<div class="row" style="margin-top:12px">${pub ? `<button class="btn ghost" id="unpub">E'lonni bekor qilish</button>` : `<button class="btn" id="pub" ${cur ? "title='Oy hali tugamagan'" : ""}>📣 ${mName(S.month)} natijalarini e'lon qilish</button>`}</div>` : ""}</div>
+      ${fls.map(f => `<div class="card"><h3>${esc(f)}</h3><div class="scroll"><table><thead><tr><th>O'rin</th><th>Tarbiyachi</th><th>O'rtacha</th><th>Baholar</th><th class="hide-m">Kun</th></tr></thead><tbody>
+        ${R.out[f].filter(x => x.n || !x.t.gone).map(x => `<tr class="click" data-t="${x.id}"><td>${x.rank && x.rank <= 3 ? `<span class="medal m${x.rank}">${x.rank}</span>` : x.rank ? `<span class="medal">${x.rank}</span>` : `<span class="muted">—</span>`}</td>
+          <td>${esc(x.t.full_name)}${x.n && x.n < MIN_RANK ? ` <span class="pill gray">${MIN_RANK} tadan kam</span>` : ""}</td><td><b>${x.avg != null ? n1(x.avg) : "—"}</b></td>
+          <td>${x.n}/${PLAN}</td><td class="hide-m">${x.kun ? "🏅 " + x.kun : ""}</td></tr>`).join("")}</tbody></table></div></div>`).join("") || `<div class="card muted">Bu oyda baho yo'q</div>`}
+      ${kun.length ? `<div class="card"><h3>🏅 Kun tarbiyachilari</h3>${kun.slice().sort((a, b) => a.day < b.day ? -1 : 1).map(e => `<div class="row small" style="padding:5px 0;border-bottom:1px dashed var(--line)"><span class="pill">${fD(e.day)}</span><span style="flex:1">${esc(tOf(e.teacher_id).full_name)}</span><span class="muted">${esc(e.filial || "")}</span></div>`).join("")}</div>` : ""}`);
+    $("#rm").onchange = e => { S.month = e.target.value; viewRes(); };
+    $$("[data-t]").forEach(r => r.onclick = () => viewTeacher(r.dataset.t));
+    if ($("#pub")) { let armed = false; $("#pub").onclick = async () => { if (!armed) { armed = true; $("#pub").textContent = yA("Tasdiqlang: e'lon qilinsinmi?"); return; }
+      try { await chk(await sb.rpc("bog_publish_month", { m: S.month, on_: true })); toast("E'lon qilindi"); await loadAll(); viewRes(); } catch (x) { toast(errMsg(x)); } }; }
+    if ($("#unpub")) $("#unpub").onclick = async () => { try { await chk(await sb.rpc("bog_publish_month", { m: S.month, on_: false })); await loadAll(); viewRes(); } catch (x) { toast(errMsg(x)); } };
+  }
+  function viewTeacher(id) {
+    const t = tOf(id), ev = S.evals.filter(e => e.teacher_id === id);
+    const months = [...new Set(ev.map(e => mStart(e.day)))].sort().slice(-6);
+    const mv = months.map(m => { const a = ev.filter(e => mStart(e.day) === m); return { m, v: s30(a.reduce((s, e) => s + +e.total, 0), a.reduce((s, e) => s + +e.max, 0)) }; });
+    const cm = ev.filter(e => mStart(e.day) === S.month);
+    // bo'limlar bo'yicha (bandli baholar)
+    const sec = {}; cm.filter(e => e.scores).forEach(e => { const rb = rubOf(e.rubric_id); rb.items.forEach((s, i) => { const k = s.t; sec[k] = sec[k] || { g: 0, m: 0 }; s.it.forEach((it, j) => { sec[k].g += +e.scores[i + "-" + j] || 0; sec[k].m += +it[1]; }); }); });
+    shell(`<div class="card"><div class="row"><h2 style="flex:1;margin:0">${esc(t.full_name)}</h2><button class="btn sm ghost" id="back">← Natijalar</button></div>
+      <p class="small muted" style="margin:4px 0 12px">${esc(t.filial)} · ${mName(S.month)}: ${cm.length} ta baho</p>
+      ${mv.length ? `<b>O'sish (oylik o'rtacha, 30 ballik)</b><div class="hb">${mv.map(x => `<i style="height:${Math.max(6, x.v / 30 * 100)}%"><span>${n1(x.v)}</span></i>`).join("")}</div><div class="lb">${mv.map(x => `<span>${OY[+x.m.slice(5, 7) - 1]}</span>`).join("")}</div>` : ""}
+      ${Object.keys(sec).length ? `<h3 style="margin-top:16px">Bo'limlar bo'yicha (${mName(S.month)})</h3>${Object.entries(sec).map(([k, x]) => `<div class="row small" style="padding:5px 0;border-bottom:1px dashed var(--line)"><span style="flex:1">${esc(k)}</span><span class="pill ${x.g / x.m < .85 ? "red" : ""}">${Math.round(x.g / x.m * 100)}%</span></div>`).join("")}` : ""}
+      <h3 style="margin-top:16px">Baholar</h3>${cm.map(e => `<div class="row small click" data-e="${e.id}" style="padding:7px 0;border-bottom:1px dashed var(--line);cursor:pointer"><span class="pill">${fD(e.day)}</span><span style="flex:1">${esc(e.mavzu || "")}</span><b>${n1(e.total)}/${n1(e.max)}</b>${isKun(e) ? " 🏅" : ""}</div>`).join("") || `<p class="muted small">Bu oyda baho yo'q</p>`}</div>`);
+    $("#back").onclick = () => viewRes();
+    $$("[data-e]").forEach(r => r.onclick = () => openEval(+r.dataset.e));
+  }
+
+  // ---------- Kriteriyalar muharriri
+  function viewKrit() {
+    const D = S.kd || (S.kd = JSON.parse(JSON.stringify(S.rubric.items)));
+    const mx = D.reduce((a, s) => a + s.it.reduce((b, it) => b + (+it[1] || 0), 0), 0);
+    shell(`<div class="card"><h2>Kriteriyalar</h2><p class="small muted" style="margin:0 0 6px">Hozirgi: <b>${S.rubric.version}-versiya</b>, maksimal ${n1(S.rubric.max)} ball. O'zgartirib saqlasangiz — yangi versiya bo'ladi. Oldin qo'yilgan baholar o'z versiyasida qoladi, reyting 30 ballik shkalaga keltirib hisoblanadi.</p></div>
+      ${D.map((s, i) => `<div class="card ed-sec"><div class="row"><input data-st="${i}" value="${esc(s.t)}" style="flex:1;font-weight:700" placeholder="Bo'lim nomi"><button class="btn sm red" data-ds="${i}" title="Bo'limni o'chirish">✕</button></div>
+        <p class="small muted" style="margin:8px 0 4px">Bandlar va ballari</p>
+        ${s.it.map((it, j) => `<div class="ed-it"><input data-in="${i}-${j}" value="${esc(it[0])}" placeholder="Band nomi"><input data-ib="${i}-${j}" type="number" min="0.5" max="10" step="0.5" value="${esc(it[1])}"><button class="btn sm red" data-di="${i}-${j}">✕</button></div>`).join("")}
+        <button class="btn sm ghost" data-ai="${i}">+ Band qo'shish</button>
+        <label class="f" style="margin-top:10px">Qoidasi<textarea data-sq="${i}">${esc(s.q || "")}</textarea></label>
+        <label class="f" style="margin-top:8px">Istisnolar<textarea data-se="${i}">${esc(s.e || "")}</textarea></label></div>`).join("")}
+      <div class="card"><div class="row"><button class="btn ghost" id="as">+ Bo'lim qo'shish</button><span class="sp"></span><b>Jami: <span id="kmx">${n1(mx)}</span> ball</b></div>
+        <label class="f" style="margin-top:10px">O'zgarish izohi<input id="kn" placeholder="Masalan: III bo'limga yangi band qo'shildi"></label>
+        <div class="row" style="margin-top:12px"><button class="btn" id="ks">Yangi versiyani saqlash</button><button class="btn ghost" id="kr">Bekor qilish</button></div></div>
+      <div class="card"><h3>Versiyalar</h3>${S.rub.map(r => `<div class="row small" style="padding:5px 0;border-bottom:1px dashed var(--line)"><span class="pill ${r.active ? "" : "gray"}">${r.version}-versiya</span><span style="flex:1">${esc(r.note || "")}</span><span class="muted">${n1(r.max)} ball · ${r.created_at.slice(0, 10)}</span></div>`).join("")}</div>`);
+    const rd = () => { $$("[data-st]").forEach(x => D[x.dataset.st].t = x.value); $$("[data-sq]").forEach(x => D[x.dataset.sq].q = x.value); $$("[data-se]").forEach(x => D[x.dataset.se].e = x.value);
+      $$("[data-in]").forEach(x => { const [i, j] = x.dataset.in.split("-"); D[i].it[j][0] = x.value; }); $$("[data-ib]").forEach(x => { const [i, j] = x.dataset.ib.split("-"); D[i].it[j][1] = +x.value; });
+      $("#kmx").textContent = n1(D.reduce((a, s) => a + s.it.reduce((b, it) => b + (+it[1] || 0), 0), 0)); };
+    $$("#app input, #app textarea").forEach(x => x.addEventListener("input", rd));
+    $$("[data-ai]").forEach(b => b.onclick = () => { rd(); D[b.dataset.ai].it.push(["", 1]); viewKrit(); });
+    $$("[data-di]").forEach(b => b.onclick = () => { rd(); const [i, j] = b.dataset.di.split("-"); D[i].it.splice(j, 1); viewKrit(); });
+    $$("[data-ds]").forEach(b => b.onclick = () => { rd(); D.splice(b.dataset.ds, 1); viewKrit(); });
+    $("#as").onclick = () => { rd(); D.push({ t: "", it: [["", 1]], q: "", e: "" }); viewKrit(); };
+    $("#kr").onclick = () => { S.kd = null; viewKrit(); };
+    $("#ks").onclick = async () => { rd(); $("#ks").disabled = true;
+      try { await chk(await sb.rpc("bog_rubric_save", { p_items: D, p_note: $("#kn").value || null })); toast("Yangi versiya saqlandi"); S.kd = null; S.form = null; await loadAll(); viewKrit(); }
+      catch (e) { $("#ks").disabled = false; toast(errMsg(e)); } };
+  }
+
+  // ---------------- ishga tushirish
+  async function boot() {
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) return drawLogin();
+      const p = await sb.from("profiles").select("id,full_name,role,active").eq("id", session.user.id).maybeSingle();
+      S.me = p.data || { id: session.user.id, full_name: session.user.email, role: "" };
+      const [a, b] = await Promise.all([sb.rpc("bog_eval_ok"), sb.rpc("bog_view_ok")]);
+      S.role = a.data ? "baholovchi" : b.data ? "rahbar" : null;
+      if (S.me.role === "asoschi") S.role = "rahbar";   // asoschi: ko'rish, e'lon qilish (baholashni Gulbahor opa qiladi)
+      if (!S.role) { $("#app").innerHTML = alif(`<div class="login"><div class="card" style="text-align:center"><div style="font-size:40px">🌱</div><h2>Registon Pre-school</h2><p class="muted">Bu bo'lim baholovchi va rahbariyat uchun. Tarbiyachilar sahifasi tez orada ochiladi.</p><button class="btn ghost" id="o2">Chiqish</button></div></div>`); $("#o2").onclick = async () => { await sb.auth.signOut(); drawLogin(); }; return; }
+      S.tab = S.role === "baholovchi" ? "baho" : "natija";
+      await loadAll(); render();
+    } catch (e) { $("#app").innerHTML = alif(`<div class="login"><div class="card"><div class="err">${esc(errMsg(e))}</div><button class="btn" onclick="location.reload()">Qayta urinish</button></div></div>`); }
+  }
+  boot();
+})();
+</script></body></html>
